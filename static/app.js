@@ -31,11 +31,17 @@
   const byName = new Intl.Collator('bg', { sensitivity: 'base', numeric: true });
   const sortByName = list => list.slice().sort((a, b) => byName.compare(cleanName(a.name_bg), cleanName(b.name_bg)));
 
-  // Two kinds of pin only: purple with a star for 100 НТО, blue with a dot for every other place.
-  // The list shows the type of place inside the same pin.
+  // Two kinds of pin only: purple for 100 НТО, blue for every other place. The icon inside is the type of place,
+  // the same in the list and on the map. On the map a 100 НТО pin also carries a small star.
   const pinHtml = (loc, icon, extra = '') =>
     `<span class="pin ${loc.sto_nto ? 'pin-nto' : 'pin-other'} ${extra}" aria-hidden="true"><svg><use href="${assets}icons.svg#${icon}"/></svg></span>`;
-  const mapPin = (loc, extra = '') => pinHtml(loc, loc.sto_nto ? 'star' : 'dot', `is-mark ${extra}`);
+  const mapPin = (loc, extra = '') => pinHtml(loc, slug(loc.category), extra);
+  /** A merged pin looks like an ordinary one, with the icon of the most common type in it. */
+  function mergedPin(places) {
+    const count = {};
+    places.forEach(loc => { count[loc.category] = (count[loc.category] || 0) + 1; });
+    return mapPin(places.reduce((best, loc) => (count[loc.category] > count[best.category] ? loc : best)));
+  }
 
   // -------------------------------------------------------------------- map
   const BULGARIA = [[41.23238, 22.33795], [44.23339, 28.61115]];
@@ -154,15 +160,15 @@
     return view;
   }
 
-  /** Saved places on the map. Marks that would overlap merge into one mark of the same kind, without a number. */
+  /** Saved places on the map. Pins that would overlap merge into one pin of the same kind, without a number. */
   function makePins(view, onSelect) {
     if (!view) return { show() {}, select() {}, clear() {} };
     const { map } = view;
-    const icon = (loc, extra) => L.divIcon({ className: 'pin-spot', html: mapPin(loc, extra), iconSize: [0, 0], popupAnchor: [0, -14], tooltipAnchor: [0, -10] });
-    const groups = [0, 1].map(kind => {
+    const icon = html => L.divIcon({ className: 'pin-spot', html, iconSize: [0, 0], popupAnchor: [0, -14], tooltipAnchor: [0, -14] });
+    const groups = [0, 1].map(() => {
       const group = L.markerClusterGroup({
-        maxClusterRadius: level => (level < 7 ? 13 : level < DETAIL_ZOOM ? 17 : 20),
-        iconCreateFunction: () => icon({ sto_nto: kind }), showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
+        maxClusterRadius: level => (level < 7 ? 15 : level < DETAIL_ZOOM ? 20 : 23),
+        iconCreateFunction: cluster => icon(mergedPin(cluster.getAllChildMarkers().map(m => m.options.place))), showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
         animate: !calm.matches, clusterPane: 'markerPane', spiderLegPolylineOptions: { color: 'currentColor', weight: 1.5 },
       });
       group.on('clusterclick', ({ layer }) => {
@@ -172,7 +178,7 @@
       });
       group.on('clustermouseover', ({ layer }) => {
         const names = layer.getAllChildMarkers().map(m => m.options.title.trim());
-        layer.unbindTooltip().bindTooltip(names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : ''), { direction: 'top', offset: [0, -10] }).openTooltip();
+        layer.unbindTooltip().bindTooltip(names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : ''), { direction: 'top', offset: [0, -4] }).openTooltip();
       });
       return group.addTo(map);
     });
@@ -187,16 +193,16 @@
         const kinds = [[], []];
         list.forEach(loc => {
           // Pins are for pointers; the list offers every place to the keyboard.
-          const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(loc), title: loc.name_bg, keyboard: false, zIndexOffset: loc.sto_nto ? 500 : 0 });
+          const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc)), place: loc, title: loc.name_bg, keyboard: false, zIndexOffset: loc.sto_nto ? 500 : 0 });
           marker.on('add', () => marker.getElement()?.removeAttribute('title'));
-          marker.bindTooltip(loc.name_bg.trim(), { direction: 'top', offset: [0, -10] }).on('click', () => onSelect(loc));
+          marker.bindTooltip(loc.name_bg.trim(), { direction: 'top', offset: [0, -4] }).on('click', () => onSelect(loc));
           kinds[loc.sto_nto ? 1 : 0].push(marker);
         });
         groups.forEach((group, kind) => { group.clearLayers(); group.addLayers(kinds[kind]); });
       },
       select(loc, open = true) {
         pins.clear();
-        chosen = L.marker([loc.latitude, loc.longitude], { icon: icon(loc, 'is-selected'), keyboard: false, zIndexOffset: 9000 }).addTo(map);
+        chosen = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc, 'is-selected')), keyboard: false, zIndexOffset: 9000 }).addTo(map);
         const pad = view.padding();
         chosen.bindPopup(popup(loc), { offset: [0, -14], autoPanPaddingTopLeft: pad.paddingTopLeft, autoPanPaddingBottomRight: pad.paddingBottomRight, autoPan: false });
         if (open) chosen.openPopup();
@@ -521,7 +527,7 @@
       if (circle) view.map.removeLayer(circle);
       const ring = L.circle([center.lat, center.lon], { radius: radius * 1000, className: 'radius', interactive: false });
       circle = L.layerGroup([ring, L.marker([center.lat, center.lon], { keyboard: false, zIndexOffset: 800, icon: L.divIcon({ className: 'centre-dot', iconSize: [18, 18] }) })
-        .bindTooltip(`${center.name}, centre of the search`, { direction: 'top', offset: [0, -10] })]).addTo(view.map);
+        .bindTooltip(`${center.name}, centre of the search`, { direction: 'top', offset: [0, -4] })]).addTo(view.map);
       area = ring.getBounds();
       view.fit(area, { max: 13 });
     }

@@ -19,6 +19,9 @@ async function page(route){
  // Two kinds of pin only, and merged pins never show a number.
  assert.deepEqual([...new Set([...d.querySelectorAll('#locations-list .pin')].map(x=>x.classList[1]))].sort(),['pin-nto','pin-other']);
  assert(!script.includes('getChildCount'));
+ // Every type of place has its own icon, which the list and the map share.
+ const icons=fs.readFileSync(path.join(root,'static/icons.svg'),'utf8');
+ for(const use of d.querySelectorAll('#locations-list .pin use')){const id=use.getAttribute('href').split('#')[1];assert(icons.includes(`id="${id}"`),'No icon for '+id);}
  // The list is one keyboard stop, and arrow keys move inside it.
  const stops=()=>[...d.querySelectorAll('#locations-list [tabindex="0"]')];assert.equal(stops().length,1);
  stops()[0].focus();d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
