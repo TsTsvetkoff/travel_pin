@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "1a49b2289d23e34be196334786c8d176827586a5",
+      "computedHash": "679e732073125978df4d9dac4c81d6dda4d40ae45c9841711749e647acb9a30f",
+      "skillPath": "SKILL.md",
+      "source": "dickwu/apple-design-skill",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "07725fa21b9aa5d77c39180451c580f40d2e2402",
+      "computedHash": "15cf2d33fb76c6778f85707788206038de0a85d522e0469fd215100c5390c454",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
