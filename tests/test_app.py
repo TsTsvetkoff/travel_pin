@@ -71,6 +71,11 @@ class AppTests(unittest.TestCase):
         self.assertIn('../static/app.js',(output/'city_search/index.html').read_text())
         self.assertNotIn('method="post"',(output/'add/index.html').read_text())
         self.assertTrue((output/'static/data/hikes.geojson').exists())
+    def test_light_theme_only(self):
+        output=build(self.source,self.root/'site')
+        for path in [*output.rglob('*.html'),output/'static/style.css',output/'static/app.js',ROOT/'static/editor.js']:
+            self.assertNotIn('prefers-color-scheme',path.read_text(),path.name)
+        self.assertIn('content="only light"',(output/'index.html').read_text())
     def test_personal_routes_only(self):
         features=json.loads((ROOT/'static/data/hikes.geojson').read_text())['features']
         self.assertEqual([f['properties']['source_points'] for f in features],[168891,83360,84597])
@@ -78,22 +83,39 @@ class AppTests(unittest.TestCase):
         self.assertTrue(all(f['geometry']['type']=='MultiLineString' for f in features))
 
 class PublishingTests(unittest.TestCase):
-    def test_only_data_commit_and_retry_push(self):
+    def test_pins_and_site_are_published_together(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp)/'repo';root.mkdir();remote=Path(tmp)/'remote.git'
+            root=(Path(tmp)/'repo').resolve();root.mkdir();remote=Path(tmp)/'remote.git'
             def git(*args):return subprocess.run(['git',*args],cwd=root,check=True,capture_output=True,text=True).stdout
+            def fake_build(source,output):
+                (output/'add').mkdir(parents=True,exist_ok=True)
+                for page in ('index.html','add/index.html'):(output/page).write_text(Path(source).read_text())
             subprocess.run(['git','init','--bare',str(remote)],check=True,capture_output=True)
             git('init','-b','main');git('config','user.email','test@example.invalid');git('config','user.name','Test')
-            (root/'locations.json').write_text('[]');(root/'unrelated.txt').write_text('original')
+            (root/'locations.json').write_text('[]');(root/'unrelated.txt').write_text('original');fake_build(root/'locations.json',root/'docs')
             git('add','.');git('commit','-m','Initial');git('remote','add','origin',str(remote));git('push','-u','origin','main')
             (root/'unrelated.txt').write_text('unrelated staged change');git('add','unrelated.txt');(root/'locations.json').write_text('[1]')
-            with patch.object(publishing,'ROOT',root),patch('build_static.build'),patch.dict(os.environ,{'PAGES_AUTO_PUSH':'1','PAGES_BRANCH':'main','PAGES_REMOTE':'origin'}):
-                message=publishing.refresh_and_publish(root/'locations.json');self.assertIn('queued',message)
-                self.assertEqual(git('show','--format=','--name-only','HEAD').strip(),'locations.json')
+            with patch.object(publishing,'ROOT',root),patch('build_static.build',fake_build),patch.dict(os.environ,{'PAGES_AUTO_PUSH':'1','PAGES_BRANCH':'main','PAGES_REMOTE':'origin'}):
+                self.assertIn('pushed',publishing.refresh_and_publish(root/'locations.json'))
+                # One commit holds the pins and the site made from them, and nothing else.
+                self.assertEqual(git('show','--format=','--name-only','HEAD').split(),['docs/add/index.html','docs/index.html','locations.json'])
                 self.assertIn('unrelated.txt',git('diff','--cached','--name-only'))
-                self.assertEqual(git('rev-parse','HEAD').strip(),git('rev-parse','origin/main').strip())
+                self.assertEqual(git('show','origin/main:docs/index.html'),'[1]')
+                # A failed push keeps its commit, and retrying sends it without making another one.
+                (root/'locations.json').write_text('[1,2]');git('remote','set-url','origin',str(remote)+'-missing')
+                with self.assertRaises(subprocess.CalledProcessError):publishing.refresh_and_publish(root/'locations.json')
+                waiting=git('rev-parse','HEAD');git('remote','set-url','origin',str(remote))
                 publishing.refresh_and_publish(root/'locations.json')
+                self.assertEqual(git('rev-parse','HEAD'),waiting);self.assertEqual(git('show','origin/main:docs/index.html'),'[1,2]')
+                # On another branch nothing is rebuilt, committed or pushed.
+                git('switch','-c','other');(root/'locations.json').write_text('[1,2,3]')
+                with self.assertRaises(RuntimeError):publishing.refresh_and_publish(root/'locations.json')
+                self.assertEqual((root/'docs/index.html').read_text(),'[1,2]')
     def test_auto_push_off_builds_without_git(self):
         with patch('build_static.build') as b,patch.object(publishing,'git') as g,patch.dict(os.environ,{'PAGES_AUTO_PUSH':'0'}):
-            self.assertIn('off',publishing.refresh_and_publish(ROOT/'locations.json'));b.assert_called_once();g.assert_not_called()
+            self.assertIn('off',publishing.refresh_and_publish(ROOT/'locations.json'));g.assert_not_called()
+            b.assert_called_once_with(source=ROOT/'locations.json',output=ROOT/'docs')
+    def test_other_pin_files_never_reach_the_site(self):
+        with patch('build_static.build') as b,patch.object(publishing,'git') as g,patch.dict(os.environ,{'PAGES_AUTO_PUSH':'1'}):
+            self.assertIn('not rebuilt',publishing.refresh_and_publish('/tmp/test/locations.json'));b.assert_not_called();g.assert_not_called()
 if __name__=='__main__':unittest.main()

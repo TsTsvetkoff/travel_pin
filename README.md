@@ -47,18 +47,40 @@ The Flask app asks OpenStreetMap's [Nominatim](https://operations.osmfoundation.
 
 ## Publish
 
-GitHub Pages serves the **`docs/` folder of the `main` branch** (Settings → Pages → Deploy from a branch → `main`, `/docs`). There is no GitHub Actions workflow in this repository. The site changes only when `docs/` changes on `main`:
+GitHub Pages serves the **`docs/` folder of the `main` branch** (Settings → Pages → Deploy from a branch → `main`, `/docs`). There is no GitHub Actions workflow in this repository. Every save rebuilds `docs/`, and the pin is online once `docs/` is pushed to `main`.
+
+### Automatically
+
+Start the editor on `main` with publishing switched on:
 
 ```bash
-python build_static.py --output docs
+git switch main
+git pull origin main
+PAGES_AUTO_PUSH=1 python app.py
+```
+
+In PowerShell, run `$env:PAGES_AUTO_PUSH="1"` first, then `python app.py`.
+
+Each saved pin is then committed together with `docs/` and pushed. The live site updates a few minutes later. An ordinary `git push origin main` must already work on your computer.
+
+- Only `locations.json` and `docs/` go into that commit. Other staged files stay out of it, but earlier commits on your branch are pushed too. `docs/` is built from your current templates, so unfinished design changes would go online with it.
+- It never force-pushes. If something fails, the pin is still saved. Fix the cause (often `git pull origin main`), then use **Retry website sync** on the Add page. Do not add the pin again.
+- `locations.db`, the editor's own database, is not in that commit. Commit it yourself when you want a backup of it on GitHub.
+- `PAGES_REMOTE` (default `origin`) and `PAGES_BRANCH` (default `main`) change the target.
+
+### By hand
+
+Without `PAGES_AUTO_PUSH=1`, nothing is sent. When you are ready:
+
+```bash
 git add locations.json docs
 git commit -m "Update travel pins"
 git push origin main
 ```
 
-Keep `docs/.nojekyll`; without it GitHub tries to process the files with Jekyll.
+After changing templates, styles, hikes or certificates, run `python build_static.py --output docs` first and commit those files as well.
 
-**Automatic publishing is incomplete.** With `PAGES_AUTO_PUSH=1`, saving a pin commits and pushes `locations.json` but not `docs/`, so the new pin does not reach the live site until you run the commands above. The other settings are `PAGES_REMOTE` (default `origin`) and `PAGES_BRANCH` (default `main`). It never force-pushes. If a push fails, the pin is still saved: fix the problem, then use **Retry website sync** on the Add page. Do not add the pin again.
+Keep `docs/.nojekyll`; without it GitHub tries to process the files with Jekyll.
 
 Never put a GitHub token in templates or JavaScript. The public Add page is read-only and only links to the local editor.
 
