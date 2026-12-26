@@ -5,7 +5,7 @@
 @font-face{font-family:Ysabeau;font-style:italic;font-weight:1 1000;font-display:swap;src:url(fonts/ysabeau-cyrillic-wght-italic.woff2) format("woff2");unicode-range:U+0400-045F}
 
 :root{
-  color-scheme:light dark;
+  color-scheme:only light; /* Always light, also where the browser darkens pages itself. */
   --sea:#c4dfe8;--sea-line:#a3c9d7;--land:#e9ece6;--plate:#f7fafa;
   --ink:#0f2d40;--soft:#35525f;--edge:#547c8e;--rule:#a5c8d5;
   --act:#0f4c6b;--act-hover:#0b3a52;--on-act:#fff;--hover:#b3d3de;
@@ -16,16 +16,6 @@
   --range:#5b3820;--range-halo:#f3e3b8;--water-text:#2a6a88;--city:#17352f;--city-halo:#edf2dc;
   --panel:404px;--gap:16px;--radius:14px;
 }
-@media(prefers-color-scheme:dark){:root{
-  --sea:#0e2230;--sea-line:#1d3f54;--land:#18252b;--plate:#17303f;
-  --ink:#e6f0f3;--soft:#a9c1ce;--edge:#6d90a3;--rule:#28475a;
-  --act:#8fd0ea;--act-hover:#b4e2f4;--on-act:#0a2230;--hover:#1c3a4b;
-  --ring:#0b1a24;--new:#ff5a63;
-  --trail:#ff5a63;
-  --warn:#3d3010;--warn-ink:#ffdf94;--good:#17382a;--good-ink:#bfe8c6;
-  --shadow:0 6px 22px #0007;
-  --range:#f0dcb8;--range-halo:#1b1610;--water-text:#6ba8c5;--city:#cfe2d8;--city-halo:#0d1f1c;
-}}
 
 *,*::before,*::after{box-sizing:border-box}
 html{height:100%;-webkit-text-size-adjust:100%}
@@ -110,7 +100,7 @@ input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;accent-color:var(
 #category{flex:1 1 100px;width:0;min-width:100px;font-weight:600}
 
 /* Two kinds of pin: purple with a star = 100 НТО, blue with a dot = every other place.
-   In the list the same pin shows the type of place. Same colours in light and dark. */
+   In the list the same pin shows the type of place. */
 .pin{--s:34px;flex:none;display:grid;place-items:center;width:var(--s);height:var(--s);border:calc(var(--s)*.105) solid #fff;border-radius:50%;background:var(--pin);box-shadow:0 0 0 1px var(--pin-edge)}
 .pin-nto{background:var(--nto)}
 .pin svg{width:66%;height:66%;fill:#fff}
@@ -168,7 +158,6 @@ input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;accent-color:var(
 .leaflet-container{background:var(--sea);font:inherit;color:var(--ink)}
 .leaflet-pane .land{fill:var(--land);stroke:var(--sea-line);stroke-width:1}
 .leaflet-tile-pane{filter:saturate(.72) sepia(.08)}
-@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.86) contrast(.88)}}
 .leaflet-container .leaflet-control-attribution{padding:2px 8px;border-radius:7px 0 0 0;background:color-mix(in srgb,var(--plate) 86%,transparent);color:var(--soft);font-size:.75rem}
 .leaflet-container .leaflet-control-attribution a{color:inherit}
 .leaflet-touch .leaflet-bar,.leaflet-bar{border:0;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}

@@ -3,7 +3,7 @@
 {% block layout %}doc-page{% endblock %}
 {% block content %}
 <div class="lost">
-  <picture><source srcset="{{ asset_base }}map/relief-dark.webp" media="(prefers-color-scheme: dark)"><img src="{{ asset_base }}map/relief-light.webp" alt="" width="2284" height="1488"></picture>
+  <img src="{{ asset_base }}map/relief-light.webp" alt="" width="2284" height="1488">
   <h1>Off the map</h1>
   <p class="lead">{{ message }}</p>
   <p><a class="button" href="{{ nav.index }}">Back to the map</a> <span class="muted">Error {{ code }}</span></p>

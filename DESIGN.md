@@ -4,13 +4,14 @@ Trail Atlas looks like the painted relief map on a Bulgarian classroom or mounta
 
 ## Rules the owner set
 
-- **Two kinds of pin only,** as on the first version of the site. Purple with a white star is one of the 100 НТО. Blue with a white dot is any other place. Both have a white ring and look the same in light and dark. No black pins.
+- **Two kinds of pin only,** as on the first version of the site. Purple with a white star is one of the 100 НТО. Blue with a white dot is any other place. Both have a white ring. No black pins.
 - **No numbers on the map.** Pins that would overlap merge into one ordinary pin of the same kind. Numbers appear only on search matches in the editor.
 - **All E trails are the same solid red line.** The badge at the end of each, the hikes card and the name on hover tell them apart.
+- **Light theme only,** also on devices set to dark mode.
 
 ## Colour
 
-Tokens are at the top of `static/style.css`, in light and dark versions. Dark mode follows the system.
+Tokens are at the top of `static/style.css`.
 
 | Token | Use |
 | --- | --- |

@@ -32,10 +32,6 @@ LIGHT = dict(
     ramp=[(0, '#a8c8a4'), (120, '#bdd3a6'), (300, '#d8dda9'), (600, '#ead9a0'), (1000, '#dcb67b'),
           (1500, '#c18f5f'), (2000, '#a8755a'), (2400, '#c9ab9b'), (2800, '#fbf7f2')],
     shadow=(38, 46, 74), highlight=(255, 250, 232), shadow_strength=.80, highlight_strength=.55)
-DARK = dict(
-    ramp=[(0, '#1d3b38'), (120, '#24443b'), (300, '#334e3d'), (600, '#4d5a40'), (1000, '#6d6343'),
-          (1500, '#8a6d4a'), (2000, '#a07f5f'), (2400, '#bda58c'), (2800, '#ece4d8')],
-    shadow=(6, 14, 22), highlight=(214, 226, 214), shadow_strength=.72, highlight_strength=.30)
 
 
 def fetch(url, target):
@@ -206,8 +202,7 @@ def main():
         ImageDraw.Draw(large).polygon([(x * scale, y * scale) for x, y in (pixel(*p) for p in polygon[0])], fill=255)
     mask = large.resize((dem.shape[1], dem.shape[0]), Image.LANCZOS)
     soft = smooth(dem, 1.1)
-    for name, style in (('light', LIGHT), ('dark', DARK)):
-        paint(soft, mask, style).save(OUT / f'relief-{name}.webp', quality=78, method=6, alpha_quality=90)
+    paint(soft, mask, LIGHT).save(OUT / 'relief-light.webp', quality=78, method=6, alpha_quality=90)
 
     land = []
     for polygons in countries.values():

@@ -9,7 +9,6 @@
   const readJson = id => ($(id) ? JSON.parse($(id).textContent) : null);
   const media = query => (window.matchMedia ? window.matchMedia(query) : { matches: false, addEventListener() {} });
   const calm = media('(prefers-reduced-motion: reduce)');
-  const dark = media('(prefers-color-scheme: dark)');
   const phone = media('(max-width: 820px)');
 
   const locations = readJson('locations-data') || [];
@@ -72,9 +71,7 @@
     // Every pin is also a row in the list, which is the version for keyboards and screen readers.
     map.getPane('markerPane').setAttribute('aria-hidden', 'true');
 
-    const reliefUrl = () => `${assets}map/relief-${dark.matches ? 'dark' : 'light'}.webp`;
-    const relief = L.imageOverlay(reliefUrl(), BULGARIA, { pane: 'relief' }).addTo(map);
-    dark.addEventListener('change', () => relief.setUrl(reliefUrl()));
+    const relief = L.imageOverlay(`${assets}map/relief-light.webp`, BULGARIA, { pane: 'relief' }).addTo(map);
     fetch(`${assets}map/land.json`).then(r => r.json())
       .then(land => L.geoJSON(land, { pane: 'land', interactive: false, style: { className: 'land', fillOpacity: 1 } }).addTo(map)).catch(() => {});
     RANGES.forEach(([text, lat, lon, angle, minor]) => mapLabel(map, text, lat, lon, 'label-range', angle, minor));

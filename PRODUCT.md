@@ -55,4 +55,4 @@ Every pin is a place one person has actually been, and every line is their own G
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA contrast, full keyboard use, reduced motion, light and dark, widths from 360 px. Meaning is never carried by colour alone.
+WCAG 2.2 AA contrast, full keyboard use, reduced motion, light theme only, widths from 360 px. Meaning is never carried by colour alone.
