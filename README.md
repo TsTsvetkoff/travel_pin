@@ -9,32 +9,110 @@ Both use the same templates, styles and data. There is no build system: Flask, J
 
 ## Run the editor
 
-Needs Python 3.10 or newer.
+Needs Git and Python 3.10 or newer. Do this once per computer.
+
+Mac or Linux:
 
 ```bash
-python -m venv .venv
+git clone https://github.com/TsTsvetkoff/travel_pin.git
+cd travel_pin
+mv locations.db locations.old.db
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
 ```
 
-On Windows, activate with `.venv\Scripts\activate`. Then open http://127.0.0.1:5000. The editor answers only on your own computer and has no login, so keep it that way.
+Windows PowerShell:
 
-`locations.db` (SQLite) is the working copy. It is created from `locations.json` on first launch, and an existing one is never overwritten. If you pull a newer `locations.json` made on another computer, back up `locations.db` and remove it, then restart to load the new file.
+```powershell
+git clone https://github.com/TsTsvetkoff/travel_pin.git
+cd travel_pin
+mv locations.db locations.old.db
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
 
-## Add a pin
+Then open http://127.0.0.1:5000. Press **Ctrl+C** in the terminal to stop it. The editor answers only on your own computer and has no login, so keep it that way.
 
-1. Open **Add**, type a name, and press Enter or **Search**. Nothing is searched while you type.
-2. You get up to 10 matches with their type and municipality, numbered on the map as well. None is chosen for you.
-3. Pick one. Name and coordinates are filled in, and the type too when OpenStreetMap makes it clear. Everything stays editable, and a name you typed yourself is kept.
-4. To adjust the spot, drag the pin, click the map, or focus the pin and use the arrow keys.
-5. **Save pin**, then **Add another**.
+The `mv` line matters. `locations.db` (SQLite) is the editor's own copy of your pins, and the one on GitHub can be older than `locations.json`. Without it, the editor builds a fresh one from `locations.json` when it starts. With an old one, saving a pin would remove the newer pins from the website.
 
-You can skip the search and type coordinates such as `43.41791, 24.61666`. That also works offline.
+**If you added pins on another computer,** do the same here before you start the editor:
 
-The page warns when a saved pin has the same name or lies within 150 m, and shows it. You can still save.
+```bash
+git pull --no-rebase --no-edit origin main
+mv locations.db locations.old.db
+```
 
-Search covers Bulgaria and answers in Bulgarian. Tick **Search outside Bulgaria too** for the rest of the world.
+## Add a new place, step by step
+
+Do this on your own computer. The public Add page is read-only. If you have never run the editor there, first follow [Run the editor](#run-the-editor) once.
+
+1. Open a terminal in the project folder and get the latest version:
+
+   ```bash
+   git switch main
+   git pull origin main
+   ```
+
+2. Start the editor with publishing on:
+
+   ```bash
+   source .venv/bin/activate
+   PAGES_AUTO_PUSH=1 python app.py
+   ```
+
+   In Windows PowerShell:
+
+   ```powershell
+   .venv\Scripts\activate
+   $env:PAGES_AUTO_PUSH="1"
+   python app.py
+   ```
+
+3. Open http://127.0.0.1:5000/add in your browser.
+4. Type the name of the place, for example `Часовникова кула`, and press **Enter**.
+5. Click the right match in the list. The numbers are the same on the map. This fills in the name and coordinates, and the type when it is clear.
+6. Check the spot on the map. To move it, drag the red pin or click the map.
+7. Check **Name** and **Type**, and tick **One of the 100 НТО** if it is one.
+8. Click **Save pin**. The page should say "Saved and pushed to GitHub".
+9. Click **Add another** for the next place, and repeat from step 4.
+10. Wait a few minutes, then look at https://tstsvetkoff.github.io/travel_pin/. Refresh the page if the new pin is missing.
+11. When you are done, press **Ctrl+C** in the terminal to stop the editor.
+
+### If something is different
+
+**The place is not found, or you are offline.** Skip steps 4 and 5. Type the name and the coordinates yourself, such as `43.41791, 24.61666`, and choose the type. Publishing still needs the internet.
+
+**The place is outside Bulgaria.** Tick **Search outside Bulgaria too** before searching.
+
+**"You already have a pin here" or "with this name".** There is a pin with the same name or within 150 m. Click it to see it. You can still save the new one.
+
+**"Website sync failed", or Git mentions "divergent branches".** A pin you saved is safe, so do not add it again. Usually GitHub has something newer than your computer. Get it in a second terminal, in the project folder:
+
+```bash
+git pull --no-rebase --no-edit origin main
+```
+
+Then click **Retry website sync** on the Add page.
+
+**"Automatic publishing is off".** The pin is saved on your computer only. Stop the editor with **Ctrl+C**, start it again as in step 2, open the Add page and click **Retry website sync**. Or publish [by hand](#by-hand).
+
+**The editor does not start and mentions a missing module.** Install the packages again, with `.venv` activated:
+
+```bash
+pip install -r requirements.txt
+```
+
+**You want a backup of the editor's database on GitHub.** Publishing sends the pins, but not `locations.db` itself:
+
+```bash
+git add locations.db
+git commit -m "Back up locations.db"
+git push origin main
+```
 
 ### How the search behaves
 
@@ -64,8 +142,8 @@ In PowerShell, run `$env:PAGES_AUTO_PUSH="1"` first, then `python app.py`.
 Each saved pin is then committed together with `docs/` and pushed. The live site updates a few minutes later. An ordinary `git push origin main` must already work on your computer.
 
 - Only `locations.json` and `docs/` go into that commit. Other staged files stay out of it, but earlier commits on your branch are pushed too. `docs/` is built from your current templates, so unfinished design changes would go online with it.
-- It never force-pushes. If something fails, the pin is still saved. Fix the cause (often `git pull origin main`), then use **Retry website sync** on the Add page. Do not add the pin again.
-- `locations.db`, the editor's own database, is not in that commit. Commit it yourself when you want a backup of it on GitHub.
+- It never force-pushes. If something fails, the pin is still saved. See [If something is different](#if-something-is-different).
+- `locations.db`, the editor's own database, is not in that commit.
 - `PAGES_REMOTE` (default `origin`) and `PAGES_BRANCH` (default `main`) change the target.
 
 ### By hand

@@ -11,3 +11,4 @@ search_cache.db*
 # Editor and OS files
 .idea/
 .DS_Store
+locations.old.db
