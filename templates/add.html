@@ -1,1 +1,93 @@
-{% extends 'base.html' %}{% block title %}Add a pin{% endblock %}{% block content %}<section class="page-intro"><p class="eyebrow">KEEP THE GOOD PLACES</p><h1>One more <em>memory.</em></h1><p class="lead">Save a place to your personal atlas.</p></section><div class="editor-layout"><section class="panel form-panel">{% if static_mode %}<p class="eyebrow">YOUR PUBLIC ATLAS</p><h2>Add places from your local editor</h2><p>This page displays the published collection. Open your Flask editor to add a pin; it will sync to this website when automatic publishing is configured.</p><a class="button" href="http://127.0.0.1:5000/add">Open my local editor ↗</a><p class="small muted">Start app.py on this computer first. No changes are saved in this static page.</p>{% else %}<form method="post" id="add-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if error %}<div class="notice warning" role="alert">{{ error }}</div>{% endif %}<label for="name-bg">Place name</label><input id="name-bg" name="name_bg" maxlength="200" value="{{ request.form.get('name_bg','') }}" placeholder="e.g. Панорама Плевенска епопея" required><label for="coordinates">Coordinates</label><input id="coordinates" name="coordinates" value="{{ request.form.get('coordinates','') }}" placeholder="43.41791, 24.61666" required><p class="small muted">Latitude, longitude — or click the map to place your pin.</p><label for="category-bg">Category</label><select id="category-bg" name="category_bg" required><option value="">Choose a category</option>{% for cat in bg_categories %}<option {% if request.form.get('category_bg')==cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select><label class="check"><input type="checkbox" name="sto_nto" {% if request.form.get('sto_nto') %}checked{% endif %}> Part of the 100 National Tourist Sites</label><button class="button full" type="submit">Save this place +</button></form><hr><form method="post" action="{{ url_for('sync') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Retry website sync</button></form>{% endif %}</section><aside class="map-panel"><div class="map-heading">{{ 'Find your next memory' if static_mode else 'Click the map to choose coordinates' }}</div><div id="add-map" class="editor-map" aria-label="Choose a new pin location"></div></aside></div>{% endblock %}
+{% extends 'base.html' %}
+{% import '_place.html' as ui with context %}
+{% block title %}Add a pin{% endblock %}
+{% block scripts %}{% if not static_mode %}<script defer src="{{ asset_base }}editor.js"></script>{% endif %}{% endblock %}
+{% block content %}
+{% if static_mode %}
+<section class="panel" id="panel" aria-label="Add a pin">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="list-scroll"><span class="sr-only">Show more</span></button>
+  <div class="panel-scroll form-panel" id="list-scroll">
+    <h1>This website is read-only</h1>
+    <p>You are looking at the published copy of the map. It has no login and saves nothing, so new pins can’t be added here.</p>
+    <h2>If this is your atlas</h2>
+    <ol class="steps">
+      <li>On your computer, open the project folder and run <code>python app.py</code>.</li>
+      <li>Then open the editor, on that same computer.</li>
+    </ol>
+    <a class="button" href="http://127.0.0.1:5000/add">Open my local editor</a>
+    <p class="muted">The link works only while <code>app.py</code> is running. New pins appear on this website after you publish them to GitHub.</p>
+    <p><a href="{{ nav.index }}">Explore the map instead</a></p>
+    {% include '_credits.html' %}
+  </div>
+</section>
+{% elif saved %}
+<section class="panel" id="panel" aria-label="Pin saved">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="list-scroll"><span class="sr-only">Show more</span></button>
+  <div class="panel-scroll form-panel" id="list-scroll">
+    <h1>Pin saved</h1>
+    <ul class="place-list saved-place" id="saved-pin" data-id="{{ saved.id }}">{{ ui.place(saved) }}</ul>
+    <p class="button-row"><a class="button" id="add-another" href="{{ nav.add }}">Add another</a> <a class="button secondary" href="{{ nav.index }}?place={{ saved.id }}">See it on the map</a></p>
+    {% include '_flashes.html' %}
+    {% if similar %}
+    <div class="notice warning">
+      <p><strong>Similar pins you already have</strong></p>
+      <ul class="similar-list">{% for s in similar %}<li><span lang="bg">{{ s.name_bg }}</span>, {{ s.metres if s.metres < 1000 else (s.metres / 1000)|round(1) }} {{ 'm' if s.metres < 1000 else 'km' }} away</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {{ sync_form() }}
+    {% include '_credits.html' %}
+  </div>
+</section>
+{% else %}
+<section class="panel" id="panel" aria-label="Add a pin">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="list-scroll"><span class="sr-only">Show more</span></button>
+  <div class="panel-scroll form-panel" id="list-scroll">
+    <h1>Add a pin</h1>
+    {% include '_flashes.html' %}
+    <form id="place-search" class="place-search" role="search" novalidate>
+      <label for="place-query">Find it on OpenStreetMap</label>
+      <div class="search-row">
+        <input id="place-query" type="search" name="q" lang="bg" maxlength="200" placeholder="Часовникова кула" autocomplete="off" spellcheck="false">
+        <button class="button" type="submit">Search</button>
+      </div>
+      <label class="check"><input id="search-everywhere" type="checkbox">Search outside Bulgaria too</label>
+    </form>
+    <p class="notice" id="search-status" role="status" hidden></p>
+    <div id="match-area" hidden>
+      <div class="match-head"><h2 id="match-title"></h2><button class="text-button" id="match-toggle" type="button" hidden>Show all</button></div>
+      <ol id="matches" class="matches" aria-labelledby="match-title"></ol>
+      <p class="muted osm-credit">Search results © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, via Nominatim</p>
+    </div>
+    <form method="post" id="add-form" class="add-form">
+      <h2>Pin details</h2>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if error %}<p class="notice warning" role="alert">{{ error }}</p>{% endif %}
+      <label for="name-bg">Name</label>
+      <input id="name-bg" name="name_bg" lang="bg" maxlength="200" value="{{ request.form.get('name_bg', '') }}" autocomplete="off" required>
+      <p class="field-note" id="name-note" hidden></p>
+      <label for="coordinates">Coordinates</label>
+      <input id="coordinates" name="coordinates" value="{{ request.form.get('coordinates', '') }}" placeholder="43.41791, 24.61666" autocomplete="off" spellcheck="false" aria-describedby="coordinates-note" required>
+      <p class="field-note" id="coordinates-note">Type them, click the map, or drag the pin.</p>
+      <label for="category-bg">Type</label>
+      <select id="category-bg" name="category_bg" lang="bg" aria-describedby="category-note" required>
+        <option value="">Choose a type</option>
+        {% for bg, en in bg_categories.items() %}<option value="{{ bg }}" data-en="{{ en }}"{% if request.form.get('category_bg') == bg %} selected{% endif %}>{{ bg }}</option>{% endfor %}
+      </select>
+      <p class="field-note" id="category-note" hidden></p>
+      <label class="check"><input type="checkbox" name="sto_nto" id="sto-nto"{% if request.form.get('sto_nto') %} checked{% endif %}><span class="pin pin-nto pin-key is-mark" aria-hidden="true"><svg><use href="{{ asset_base }}icons.svg#star"/></svg></span>One of the 100 НТО</label>
+      <div id="similar" class="notice warning" role="status" hidden></div>
+      <div class="save-bar"><button class="save-note" id="similar-jump" type="button" hidden></button><button class="button" type="submit">Save pin</button></div>
+    </form>
+    {{ sync_form() }}
+    {% include '_credits.html' %}
+  </div>
+</section>
+{% endif %}
+<div id="map" class="map" role="region" aria-label="{{ 'Map of the published places' if static_mode else 'Map for placing the pin' }}"></div>
+{% endblock %}
+{% macro sync_form() %}
+<form method="post" action="{{ url_for('sync') }}" class="sync-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="text-button" type="submit">Retry website sync</button>
+</form>
+{% endmacro %}

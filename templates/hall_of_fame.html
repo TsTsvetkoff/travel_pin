@@ -1,1 +1,27 @@
-{% extends 'base.html' %}{% block title %}Milestones{% endblock %}{% block content %}<section class="page-intro"><p class="eyebrow">THE MILES BECOME MEMORIES</p><h1>Earned along <em>the way.</em></h1><p class="lead">The routes, challenges, and milestones behind the map.</p></section><section class="gallery">{% for diploma in diplomas %}<button type="button" class="diploma" data-src="{{ asset_base }}diplomas/{{ diploma.file }}" data-title="{{ diploma.title }}"><div class="diploma-image"><img src="{{ asset_base }}diplomas/{{ diploma.file }}" alt="{{ diploma.title }} certificate" loading="lazy"></div><span><small>MILESTONE {{ '%02d'|format(loop.index) }}</small><strong>{{ diploma.title }}</strong><em>View certificate ↗</em></span></button>{% else %}<p class="empty">Your next milestone starts with a first step.</p>{% endfor %}</section><dialog id="diploma-dialog"><div class="dialog-bar"><h2 id="dialog-title"></h2><button class="button secondary" id="close-dialog" type="button">Close ×</button></div><img id="dialog-image" alt=""></dialog>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Milestones{% endblock %}
+{% block layout %}doc-page{% endblock %}
+{% block content %}
+{% include '_flashes.html' %}
+<h1>Milestones</h1>
+<p class="lead">Three long hikes and two collections, with the papers to prove it. Open a certificate to read it.</p>
+<div class="wall">
+  {% for d in diplomas %}
+  <figure class="milestone{% if d.width and d.width > d.height * 1.2 %} is-wide{% endif %}"{% if d.width %} style="--shape:{{ (d.width / d.height)|round(3) }}"{% endif %}>
+    <button type="button" class="diploma" data-src="{{ asset_base }}diplomas/{{ d.file }}" data-title="{{ d.title }}">
+      <img src="{{ asset_base }}diplomas/{{ d.preview }}" alt="Open the {{ d.title }} certificate"{% if d.width %} width="{{ d.width }}" height="{{ d.height }}"{% endif %} loading="lazy">
+    </button>
+    <figcaption>
+      <h2>{{ d.title }}</h2>
+      {% if d.name %}<p lang="bg">{{ d.name }}{% if d.year %}, {{ d.year }}{% endif %}</p>{% endif %}
+      {% if d.hike %}<a href="{{ nav.index }}?hike={{ d.hike }}">See {{ d.hike }} on the map</a>{% elif d.file == '100Nto.png' %}<a href="{{ nav.index }}?sto_nto=yes">See my 100 НТО places</a>{% elif d.file == '10pp.png' %}<a href="{{ nav.index }}?category=Peak">See the peaks</a>{% endif %}
+    </figcaption>
+  </figure>
+  {% else %}<p class="empty">Certificates you add to static/diplomas appear here.</p>{% endfor %}
+</div>
+<dialog id="diploma-dialog" aria-labelledby="dialog-title">
+  <div class="dialog-bar"><h2 id="dialog-title"></h2><button class="button secondary" id="close-dialog" type="button">Close</button></div>
+  <img id="dialog-image" alt="">
+</dialog>
+{% include '_credits.html' %}
+{% endblock %}

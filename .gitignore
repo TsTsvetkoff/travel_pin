@@ -1,0 +1,13 @@
+# Build output and dependencies
+_site/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Local place-search cache (see geocoder.py)
+search_cache.db*
+
+# Editor and OS files
+.idea/
+.DS_Store

@@ -1,8 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173d36"><title>{% block title %}My Bulgaria{% endblock %} · Trail Atlas</title><link rel="stylesheet" href="{{ asset_base }}vendor/leaflet.css"><link rel="stylesheet" href="{{ asset_base }}style.css"><script defer src="{{ asset_base }}vendor/leaflet.js"></script><script defer src="{{ asset_base }}app.js"></script></head>
-<body data-page="{{ page }}" data-static="{{ 'true' if static_mode else 'false' }}" data-assets="{{ asset_base }}"><a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><a class="brand" href="{{ nav.index }}"><span class="brand-icon" aria-hidden="true">△</span><span>TRAIL ATLAS<small>My Bulgaria, one pin at a time</small></span></a><nav aria-label="Main navigation">{% for key,label in [('index','Explore'),('city','Nearby'),('hall','Milestones'),('add','+ Add a pin')] %}<a href="{{ nav[key] }}" {% if page==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></header>
-<main id="main">{% if not static_mode %}{% for category,message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}" role="status">{{ message }}</div>{% endfor %}{% endif %}{% block content %}{% endblock %}</main>
-<footer><span>Made of places, paths & memories.</span><span>Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Places <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span></footer>
-{% if locations is defined %}<script id="locations-data" type="application/json">{{ locations|tojson }}</script>{% endif %}
-{% block data %}{% endblock %}<noscript><div class="notice">Enable JavaScript for maps and filters. {% if static_mode %}City search on this static site also uses JavaScript.{% endif %}</div></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#c4dfe8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e2230" media="(prefers-color-scheme: dark)">
+<title>{% block title %}My Bulgaria{% endblock %} · Trail Atlas</title>
+<link rel="icon" type="image/svg+xml" href="{{ asset_base }}favicon.svg">
+<link rel="preload" href="{{ asset_base }}fonts/commissioner-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+{% if page in ('index', 'city', 'add') %}
+<link rel="stylesheet" href="{{ asset_base }}vendor/leaflet.css">
+<link rel="stylesheet" href="{{ asset_base }}vendor/MarkerCluster.css">
+{% endif %}
+<link rel="stylesheet" href="{{ asset_base }}style.css">
+{% if page in ('index', 'city', 'add') %}
+<script defer src="{{ asset_base }}vendor/leaflet.js"></script>
+<script defer src="{{ asset_base }}vendor/leaflet.markercluster.js"></script>
+{% endif %}
+<script defer src="{{ asset_base }}app.js"></script>
+{% block scripts %}{% endblock %}
+<noscript><style>.hikes,.hikes-toggle,#order,.filters,.search-field{display:none}</style></noscript>
+</head>
+<body class="{% block layout %}map-page{% endblock %}" data-page="{{ page }}" data-static="{{ 'true' if static_mode else 'false' }}" data-assets="{{ asset_base }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="{{ nav.index }}">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 27c-1-7 5-9 8-15s8-9 14-6 11 9 10 16-6 12-15 13S5 34 4 27Z"/><path d="M11 25c0-4 4-6 6-9s5-4 8-2 5 5 4 9-4 6-9 6-9 0-9-4Z"/><circle cx="21" cy="22.5" r="3"/></svg>
+    <span>Trail Atlas</span>
+  </a>
+  <nav aria-label="Main">
+    {% for key, label in [('index', 'Explore'), ('city', 'Nearby'), ('hall', 'Milestones'), ('add', 'Add')] %}
+    <a href="{{ nav[key] }}"{% if page == key %} aria-current="page"{% endif %}{% if key == 'add' %} class="nav-add{% if not static_mode %} is-action{% endif %}" aria-label="Add a pin"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</header>
+<main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+{% if locations is defined and page in ('index', 'city', 'add') %}<script id="locations-data" type="application/json">{{ locations|tojson }}</script>{% endif %}
+{% block data %}{% endblock %}
+</body>
+</html>

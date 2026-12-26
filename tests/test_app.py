@@ -19,7 +19,7 @@ class AppTests(unittest.TestCase):
         with self.client.session_transaction() as s:return s['csrf_token']
     def test_all_pages(self):
         for path in ['/','/city_search','/add','/hall_of_fame']:
-            r=self.client.get(path);self.assertEqual(r.status_code,200,path);self.assertIn(b'TRAIL ATLAS',r.data)
+            r=self.client.get(path);self.assertEqual(r.status_code,200,path);self.assertIn(b'Trail Atlas',r.data)
         self.assertEqual(self.client.get('/missing').status_code,404)
     def test_city_regression_real_pins(self):
         center,_=places.find_city('град Плевен');self.assertIsNotNone(center)

@@ -1,0 +1,4 @@
+{% macro pin(loc) %}<span class="pin {{ 'pin-nto' if loc.sto_nto else 'pin-other' }}" aria-hidden="true"><svg><use href="{{ asset_base }}icons.svg#{{ loc.category|slug }}"/></svg></span>{% endmacro %}
+{% macro place(loc) %}
+<li class="place-card">{{ pin(loc) }}<span class="place-text"><span class="place-name" lang="bg">{{ loc.name_bg }}</span> <span class="place-meta">{{ loc.category }}{% if loc.sto_nto %} · <span class="badge">100 НТО</span>{% endif %}</span></span>{% if loc.distance_km is defined %}<span class="place-distance">{{ '%.1f'|format(loc.distance_km) }} km</span>{% endif %}</li>
+{% endmacro %}

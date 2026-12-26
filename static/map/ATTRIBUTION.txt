@@ -1,0 +1,8 @@
+Overview map artwork in this folder, made by scripts/build_relief.py
+
+Elevation: Terrain Tiles, https://registry.opendata.aws/terrain-tiles/
+  - EU-DEM: produced using Copernicus data and information funded by the European Union
+  - SRTM and GMTED2010: courtesy of the U.S. Geological Survey
+  - ETOPO1: U.S. National Oceanic and Atmospheric Administration
+Coastlines and borders: Natural Earth (public domain), https://www.naturalearthdata.com/
+Place icons (static/icons.svg): Maki by Mapbox and Temaki by the Rapid team, both CC0

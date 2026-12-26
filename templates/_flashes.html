@@ -1,0 +1,4 @@
+{% if not static_mode %}{% for category, message in get_flashed_messages(with_categories=true) %}
+<p class="notice {{ category }}" role="status">{{ message }}</p>
+{% endfor %}{% endif %}
+<noscript><p class="notice warning">The map, search and filters need JavaScript.{% if static_mode %} City search on this static site also uses JavaScript.{% endif %}</p></noscript>

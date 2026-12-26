@@ -1,4 +1,43 @@
-{% extends 'base.html' %}{% block title %}Nearby places{% endblock %}{% block content %}<section class="page-intro"><p class="eyebrow">SMALL DETOURS, GOOD DISCOVERIES</p><h1>What’s <em>nearby?</em></h1><p class="lead">Choose a Bulgarian city or village. Find your saved places within a straight-line radius.</p></section>
-<section class="panel search-panel"><form id="city-form" method="get" action="{{ nav.city }}"><div class="form-grid"><div><label for="city">City or village</label><input id="city" name="city" value="{{ city }}" placeholder="Плевен, Sofia, Пловдив…" autocomplete="off" list="city-suggestions" required><datalist id="city-suggestions"></datalist></div><div><label for="km">Radius (km)</label><input type="number" id="km" name="km" min="1" max="500" step="any" value="{{ km }}" required></div><button class="button" type="submit">Find nearby places <span aria-hidden="true">↗</span></button></div><input type="hidden" id="city-id" name="city_id" value="{{ center.id if center else '' }}"></form><p class="small muted">Searches your saved collection. Distances are measured from the settlement centre, not driving distances.</p><div id="city-error" class="notice warning" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</div><div id="city-choices">{% for choice in choices %}<a class="choice" href="?city={{ city|urlencode }}&km={{ km|urlencode }}&city_id={{ choice.id }}">{{ choice.name }} · {{ choice.region }} · {{ choice.lat }}, {{ choice.lon }}</a>{% endfor %}</div></section>
-<section id="nearby-section" {% if results is none %}hidden{% endif %}><div class="section-heading"><div><p class="eyebrow">AROUND YOUR STARTING POINT</p><h2 id="nearby-title">{% if results is not none %}{{ results|length }} places near {{ center.name }}{% endif %}</h2></div><span class="muted">Nearest first</span></div><div class="pin-legend" aria-label="Map pin colours"><span><i class="pin-key pin-key-regular" aria-hidden="true">●</i> Saved place</span><span><i class="pin-key pin-key-national" aria-hidden="true">★</i> 100 НТО site</span></div><div id="nearby-map" class="compact-map" aria-label="Nearby results map"></div><div id="nearby-results" class="cards">{% for loc in results or [] %}<article class="place-card"><span class="category-label">{{ loc.category }}</span><h3>{{ loc.name_bg }}</h3><div class="card-bottom">{% if loc.sto_nto %}<span class="badge">100 НТО</span>{% else %}<span class="muted small">Saved place</span>{% endif %}<strong>{{ '%.2f'|format(loc.distance_km) }} km</strong></div></article>{% endfor %}{% if results is not none and not results %}<p class="empty">No saved places within this radius. Try a larger area.</p>{% endif %}</div></section><section id="city-start" class="empty panel" {% if results is not none %}hidden{% endif %}><span class="large-symbol" aria-hidden="true">◎</span><h2>A new perspective on familiar places.</h2><p>Start with a city and let your collection guide the way.</p></section>{% endblock %}
-{% block data %}<script id="nearby-data" type="application/json">{{ {'center':center,'results':results,'km':km}|tojson }}</script>{% endblock %}
+{% extends 'base.html' %}
+{% import '_place.html' as ui with context %}
+{% block title %}Nearby places{% endblock %}
+{% block content %}
+<section class="panel" id="panel" aria-label="Nearby places">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="list-scroll"><span class="sr-only">Show more of the list</span></button>
+  <div class="panel-tools">
+    {% include '_flashes.html' %}
+    <h1>What’s nearby?</h1>
+    <form id="city-form" method="get" action="{{ nav.city }}">
+      <div class="near-grid">
+        <div>
+          <label for="city">City or village</label>
+          <input id="city" name="city" value="{{ city }}" placeholder="Плевен, Sofia…" autocomplete="off" list="city-suggestions" lang="bg" required>
+          <datalist id="city-suggestions"></datalist>
+        </div>
+        <div>
+          <label for="km">Radius, km</label>
+          <input type="number" id="km" name="km" min="1" max="500" step="any" value="{{ km }}" inputmode="decimal" required>
+        </div>
+      </div>
+      <input type="hidden" id="city-id" name="city_id" value="{{ center.id if center else '' }}">
+      <button class="button" type="submit">Find places</button>
+    </form>
+    <p id="city-error" class="notice warning" role="alert"{% if not error %} hidden{% endif %}>{{ error or '' }}</p>
+    <div id="city-choices" class="choices">{% for choice in choices %}<a class="choice" href="?city={{ city|urlencode }}&km={{ km|urlencode }}&city_id={{ choice.id }}"><strong>{{ choice.name }}</strong> {{ choice.region }} <small>{{ choice.lat }}, {{ choice.lon }}</small></a>{% endfor %}</div>
+  </div>
+  <div class="panel-scroll" id="list-scroll">
+    <section id="nearby-section" aria-labelledby="nearby-title"{% if results is none %} hidden{% endif %}>
+      <div class="list-head"><h2 id="nearby-title">{% if results is not none %}{{ results|length }} places near {{ center.name }}{% endif %}</h2><span class="muted">Nearest first</span></div>
+      <ul id="nearby-results" class="place-list">{% for loc in results or [] %}{{ ui.place(loc) }}{% endfor %}</ul>
+      <p class="empty" id="nearby-empty"{% if results is none or results %} hidden{% endif %}>{% if results is not none and not results %}No saved places within this radius. Try a larger one.{% endif %}</p>
+    </section>
+    <div id="city-start" class="hint"{% if results is not none %} hidden{% endif %}>
+      <p>Pick a settlement in Bulgaria and see which of your saved places lie around it. Bulgarian and Latin names both work.</p>
+      <p>Distances are straight lines from the centre, not driving distances.</p>
+    </div>
+    {% include '_credits.html' %}
+  </div>
+</section>
+<div id="map" class="map" role="region" aria-label="Map of nearby places"></div>
+{% endblock %}
+{% block data %}<script id="nearby-data" type="application/json">{{ {'center': center, 'results': results, 'km': km}|tojson }}</script>{% endblock %}

@@ -4,9 +4,10 @@ import os
 import secrets
 from pathlib import Path
 from threading import Lock
-from flask import Flask, render_template, request, redirect, url_for, flash, session, abort
+from flask import Flask, render_template, request, redirect, url_for, flash, session, abort, jsonify
 import db
-from places import CATEGORIES, CATEGORY_MAP_BG_TO_EN, find_city, nearby
+from geocoder import Geocoder, SearchError
+from places import CATEGORIES, CATEGORY_MAP_BG_TO_EN, diploma_files, find_city, nearby, parse_coordinates, similar_pins, slug
 ROOT = Path(__file__).resolve().parent
 SAVE_LOCK = Lock()
 
@@ -15,9 +16,12 @@ def create_app(config=None):
     app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secrets.token_hex(32),
         DATABASE=os.environ.get('DATABASE_PATH', str(ROOT/'locations.db')),
         LOCATIONS_JSON=str(ROOT/'locations.json'), AUTO_EXPORT=True,
+        SEARCH_CACHE=os.environ.get('SEARCH_CACHE_PATH', str(ROOT/'search_cache.db')),
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', MAX_CONTENT_LENGTH=64*1024)
     if config: app.config.update(config)
     db.init_db(app.config['DATABASE'], app.config['LOCATIONS_JSON'])
+    app.jinja_env.filters['slug'] = slug
+    app.geocoder = Geocoder(app.config['SEARCH_CACHE'])
 
     @app.context_processor
     def shared():
@@ -57,15 +61,13 @@ def create_app(config=None):
             try:
                 name=request.form.get('name_bg','').strip()
                 if not name or len(name)>200: raise ValueError('Enter a name between 1 and 200 characters.')
-                try: lat,lon=map(float,request.form.get('coordinates','').split(','))
-                except (ValueError,TypeError): raise ValueError('Use coordinates in this format: 43.41791, 24.61666.')
-                if not all(map(math.isfinite,[lat,lon])) or not -90<=lat<=90 or not -180<=lon<=180: raise ValueError('Coordinates are outside the valid latitude / longitude range.')
+                lat,lon=parse_coordinates(request.form.get('coordinates',''))
                 cat=CATEGORY_MAP_BG_TO_EN.get(request.form.get('category_bg'))
                 if cat not in CATEGORIES: raise ValueError('Choose a valid category.')
             except ValueError as exc: error=str(exc)
             if not error:
                 with SAVE_LOCK:
-                    db.insert_location(name,lat,lon,cat,int(request.form.get('sto_nto')=='on'),app.config['DATABASE'])
+                    pin_id=db.insert_location(name,lat,lon,cat,int(request.form.get('sto_nto')=='on'),app.config['DATABASE'])
                     try:
                         db.export_locations(app.config['DATABASE'],app.config['LOCATIONS_JSON'])
                         if app.config['AUTO_EXPORT']:
@@ -76,8 +78,25 @@ def create_app(config=None):
                     except Exception:
                         app.logger.exception('Pin saved but export/publish failed')
                         flash('Pin saved locally. Website sync failed; use “Retry website sync” on the Add page. Do not submit the pin again.','warning')
-                return redirect(url_for('index'))
-        return render_template('add.html',page='add',bg_categories=CATEGORY_MAP_BG_TO_EN,error=error), (400 if error else 200)
+                return redirect(url_for('add_location',saved=pin_id))
+        places=locations()
+        saved=next((x for x in places if str(x['id'])==request.args.get('saved')),None) if request.method=='GET' else None
+        similar=[x for x in similar_pins(places,saved['name_bg'],saved['latitude'],saved['longitude']) if x['id']!=saved['id']] if saved else []
+        return render_template('add.html',page='add',bg_categories=CATEGORY_MAP_BG_TO_EN,error=error,locations=places,saved=saved,similar=similar), (400 if error else 200)
+
+    @app.post('/api/search')
+    def search_places():
+        # The token keeps other websites from spending this app's Nominatim allowance.
+        if not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),session.get('csrf_token','!')):
+            return jsonify(code='expired',message='This page has expired. Reload it, then search again.'),400
+        try: return jsonify(app.geocoder.search(request.form.get('q',''),request.form.get('everywhere')=='1'))
+        except SearchError as exc: return jsonify(code=exc.code,message=exc.message),exc.status
+
+    @app.get('/api/similar')
+    def similar_places():
+        try: lat,lon=parse_coordinates(request.args.get('coordinates',''))
+        except ValueError: lat=lon=None
+        return jsonify(similar_pins(locations(),request.args.get('name',''),lat,lon))
 
     @app.post('/sync')
     def sync():
@@ -98,12 +117,9 @@ def create_app(config=None):
     @app.errorhandler(400)
     @app.errorhandler(404)
     def error_page(error):
-        return render_template('error.html',page='',code=error.code,message=error.description),error.code
+        message='There is no page at this address.' if error.code==404 else error.description
+        return render_template('error.html',page='',code=error.code,message=message),error.code
     return app
-
-def diploma_files():
-    titles={'10pp.png':'Ten mountain firsts','100Nto.png':'100 National Tourist Sites','5planini.png':'E4 · Five Mountains','kom_emine.png':'E3 · Kom–Emine','Rila_Rodopi.png':'E8 · Rila–Rhodope'}
-    return [dict(file=p.name,title=titles.get(p.name,p.stem)) for p in sorted((ROOT/'static/diplomas').glob('*')) if p.suffix.lower() in {'.jpg','.jpeg','.png','.gif'}]
 
 app=create_app()
 if __name__=='__main__': app.run(host='127.0.0.1',port=int(os.environ.get('PORT','5000')),debug=False)

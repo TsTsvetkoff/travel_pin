@@ -1,4 +1,50 @@
-{% extends 'base.html' %}{% block title %}Explore Bulgaria{% endblock %}{% block content %}
-<section class="hero"><div><p class="eyebrow">A PERSONAL FIELD GUIDE</p><h1>More places.<br><em>More stories.</em></h1><p class="lead">Mountain paths, hidden corners, and the places worth remembering. This is my Bulgaria.</p></div><div class="hero-stats"><div><strong>{{ locations|length }}</strong><span>saved places</span></div><div><strong>{{ locations|selectattr('sto_nto')|list|length }}</strong><span>100 НТО pins</span></div><div><strong>3</strong><span>personal E hikes</span></div></div></section>
-<section class="atlas-layout"><aside class="panel filters"><div class="section-heading"><h2>Find your next stop</h2><button id="reset-filters" class="text-button" type="button">Reset</button></div><label for="search">Search your pins</label><input id="search" type="search" placeholder="Name in Bulgarian…"><label for="category">Type of place</label><select id="category"><option value="">All categories</option>{% for cat in categories %}<option>{{ cat }}</option>{% endfor %}</select><label for="nto">National Tourist Sites</label><select id="nto"><option value="">All saved places</option><option value="yes">100 НТО only</option><option value="no">Other places</option></select><hr><p class="eyebrow">MY LONG-DISTANCE HIKES</p><div id="trail-options"><p class="muted">Loading your tracks…</p></div><label class="check"><input id="trails-only" type="checkbox"> Show only my hikes</label><button id="fit-map" class="button secondary full" type="button">Fit visible places</button><p id="map-status" class="small muted" role="status">Select a pin or a hike to explore.</p></aside><div class="map-panel"><div class="map-heading"><span><i class="live-dot"></i> Your travel atlas</span><span id="map-count">{{ locations|length }} places</span></div><div class="pin-legend" aria-label="Map pin colours"><span><i class="pin-key pin-key-regular" aria-hidden="true">●</i> Saved place</span><span><i class="pin-key pin-key-national" aria-hidden="true">★</i> 100 НТО site</span></div><div id="map" aria-label="Map of your Bulgarian places and hikes"></div></div></section>
-<section class="places-section"><div class="section-heading"><div><p class="eyebrow">THE COLLECTION</p><h2 id="results-title">Your saved places</h2></div><a class="text-link" href="{{ nav.city }}">Explore near a city ↗</a></div><div id="locations-list" class="cards">{% for loc in locations %}<article class="place-card"><span class="category-label">{{ loc.category }}</span><h3>{{ loc.name_bg }}</h3>{% if loc.sto_nto %}<span class="badge">100 НТО</span>{% endif %}</article>{% endfor %}</div><button id="load-more" type="button" class="button secondary" hidden>Show more places</button></section>{% endblock %}
+{% extends 'base.html' %}
+{% import '_place.html' as ui with context %}
+{% block title %}Explore Bulgaria{% endblock %}
+{% block content %}
+{% set nto_total = locations|selectattr('sto_nto')|list|length %}
+<section class="panel" id="panel" aria-labelledby="results-title">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="locations-list"><span class="sr-only">Show more of the list</span></button>
+  <div class="panel-tools">
+    <h1 class="sr-only">Explore my Bulgaria</h1>
+    {% include '_flashes.html' %}
+    <div class="search-field">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <label class="sr-only" for="search">Search your places by name</label>
+      <input id="search" type="search" lang="bg" placeholder="Search {{ locations|length }} places" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="filters">
+      <fieldset class="segments kinds" id="nto">
+        <legend class="sr-only">Which places</legend>
+        <label><input type="radio" name="nto" value="" checked><span>All</span></label>
+        <label><input type="radio" name="nto" value="yes"><span><span class="pin pin-nto pin-key is-mark" aria-hidden="true"><svg><use href="{{ asset_base }}icons.svg#star"/></svg></span>100 НТО</span></label>
+        <label><input type="radio" name="nto" value="no"><span><span class="pin pin-other pin-key is-mark" aria-hidden="true"><svg><use href="{{ asset_base }}icons.svg#dot"/></svg></span>Other</span></label>
+      </fieldset>
+      <label class="sr-only" for="category">Type of place</label>
+      <select id="category">
+        <option value="">All types</option>
+        {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="list-head">
+    <h2 id="results-title"><span id="map-count" role="status">{{ locations|length }} places</span></h2>
+    <button class="text-button" id="show-all" type="button" hidden>Show all</button>
+    <fieldset class="segments segments-small" id="order">
+      <legend class="sr-only">Order of the list</legend>
+      <label><input type="radio" name="order" value="name" checked><span lang="bg">А–Я</span></label>
+      <label><input type="radio" name="order" value="type"><span>By type</span></label>
+    </fieldset>
+  </div>
+  <div class="panel-scroll" id="list-scroll">
+    <ul class="place-list" id="locations-list">{% for loc in locations %}{{ ui.place(loc) }}{% endfor %}</ul>
+    {% include '_credits.html' %}
+  </div>
+</section>
+<div id="map" class="map" role="region" aria-label="Map of my places and hikes in Bulgaria"></div>
+<button class="hikes-toggle" id="hikes-toggle" type="button" aria-expanded="false" aria-controls="hikes"><svg viewBox="0 0 24 16" aria-hidden="true"><path class="hike-line" d="M2 12.5 8.5 4l5 6L18 3.5l4 5"/></svg>Hikes</button>
+<section class="hikes" id="hikes" aria-label="My long-distance hikes">
+  <div id="trail-options"><p>Loading your hikes…</p></div>
+  <label class="check hikes-only"><input id="trails-only" type="checkbox">Hikes only</label>
+</section>
+{% endblock %}

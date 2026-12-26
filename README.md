@@ -1,10 +1,15 @@
-# Trail Atlas · My Bulgaria
-Add new place - https://nominatim.openstreetmap.org/ui/search.html
-A responsive Flask pin editor and GitHub Pages travel atlas using the same templates and data. The supplied 425 places and all five certificates are preserved. The old embedded E routes have been replaced by your E3, E4 and E8 GPX recordings.
+# Trail Atlas
 
-## Run locally
+My personal map of Bulgaria: visited places, the 100 НТО, three long hikes (E3, E4, E8) and their certificates.
 
-Use Python 3.10+.
+- **Live site:** https://tstsvetkoff.github.io/travel_pin/ (read-only)
+- **Editor:** a small Flask app that runs on your own computer. This is the only place where pins are added.
+
+Both use the same templates, styles and data. There is no build system: Flask, Jinja, plain CSS and JavaScript, and a bundled copy of Leaflet.
+
+## Run the editor
+
+Needs Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
@@ -13,101 +18,66 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Windows: activate with `.venv\Scripts\activate` instead. Open http://127.0.0.1:5000. The editor binds to your computer only; it is intended as a single-user, single-process editor. Keep that default. This is not a remotely authenticated admin application.
+On Windows, activate with `.venv\Scripts\activate`. Then open http://127.0.0.1:5000. The editor answers only on your own computer and has no login, so keep it that way.
 
-The local SQLite file is created from `locations.json` on first launch. Existing databases are preserved. Every saved pin updates SQLite, writes `locations.json` atomically, and rebuilds `_site/`. SQLite is the local working copy; JSON is the versioned website snapshot. Work from one editor checkout. If you pull a newer JSON from another computer, back up your local DB and remove it before restarting to reseed from that snapshot.
+`locations.db` (SQLite) is the working copy. It is created from `locations.json` on first launch, and an existing one is never overwritten. If you pull a newer `locations.json` made on another computer, back up `locations.db` and remove it, then restart to load the new file.
 
-## Enable GitHub Pages once
+## Add a pin
 
-1. Put the contents of this project at the root of your GitHub repository, including `.github/workflows/pages.yml`, `locations.json`, `templates/`, and `static/`. Do not upload just `_site/`. If using the GitHub upload UI, ensure the hidden `.github` folder is included.
-2. Use branch `main`, or change the workflow branch to match yours.
-3. In repository **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
-4. Commit and push. The included workflow tests, builds, and publishes your site. It supports both `username.github.io` and `username.github.io/repository/` using relative URLs.
+1. Open **Add**, type a name, and press Enter or **Search**. Nothing is searched while you type.
+2. You get up to 10 matches with their type and municipality, numbered on the map as well. None is chosen for you.
+3. Pick one. Name and coordinates are filled in, and the type too when OpenStreetMap makes it clear. Everything stays editable, and a name you typed yourself is kept.
+4. To adjust the spot, drag the pin, click the map, or focus the pin and use the arrow keys.
+5. **Save pin**, then **Add another**.
 
-If your repository is configured as **Deploy from a branch** with the `/docs` folder, the supplied `docs/` directory is already a static snapshot. Keep the `/docs/.nojekyll` file and select `main` + `/docs`; this bypasses Jekyll and avoids SCSS conversion errors. Regenerate it after data or template changes with:
+You can skip the search and type coordinates such as `43.41791, 24.61666`. That also works offline.
+
+The page warns when a saved pin has the same name or lies within 150 m, and shows it. You can still save.
+
+Search covers Bulgaria and answers in Bulgarian. Tick **Search outside Bulgaria too** for the rest of the world.
+
+### How the search behaves
+
+The Flask app asks OpenStreetMap's [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) service, never the browser, and follows its rules:
+
+- at most one request per second for the whole app, also across restarts;
+- a User-Agent that names this app (set `NOMINATIM_USER_AGENT` to change it);
+- answers are kept in `search_cache.db` for 90 days, and "nothing found" for one day. The file is not in Git and is safe to delete;
+- an 8 second timeout, and a pause when Nominatim asks for one.
+
+## Publish
+
+GitHub Pages serves the **`docs/` folder of the `main` branch** (Settings → Pages → Deploy from a branch → `main`, `/docs`). There is no GitHub Actions workflow in this repository. The site changes only when `docs/` changes on `main`:
 
 ```bash
 python build_static.py --output docs
+git add locations.json docs
+git commit -m "Update travel pins"
+git push origin main
 ```
 
-The error `Jekyll::Converters::Scss ... /github/workspace/docs` means Pages is using that branch-based Jekyll mode while the `docs` directory is missing or contains a stale Jekyll configuration. Select **GitHub Actions** for automatic builds, or use the included `docs/` snapshot with `.nojekyll`.
+Keep `docs/.nojekyll`; without it GitHub tries to process the files with Jekyll.
 
-The bundle is ready to deploy, but no GitHub repository was supplied or connected here, so it has not been published to a live GitHub URL.
+**Automatic publishing is incomplete.** With `PAGES_AUTO_PUSH=1`, saving a pin commits and pushes `locations.json` but not `docs/`, so the new pin does not reach the live site until you run the commands above. The other settings are `PAGES_REMOTE` (default `origin`) and `PAGES_BRANCH` (default `main`). It never force-pushes. If a push fails, the pin is still saved: fix the problem, then use **Retry website sync** on the Add page. Do not add the pin again.
 
-## Automatically publish after adding a pin
+Never put a GitHub token in templates or JavaScript. The public Add page is read-only and only links to the local editor.
 
-Run Flask from a local clone of that repository, on your publishing branch. Configure Git authentication (SSH or your credential manager), and Git `user.name` / `user.email`, then confirm that an ordinary `git push origin main` succeeds.
-
-macOS / Linux:
-
-```bash
-export PAGES_AUTO_PUSH=1
-export PAGES_REMOTE=origin
-export PAGES_BRANCH=main
-python app.py
-```
-
-PowerShell:
-
-```powershell
-$env:PAGES_AUTO_PUSH="1"
-$env:PAGES_REMOTE="origin"
-$env:PAGES_BRANCH="main"
-python app.py
-```
-
-Saving a pin now does: **SQLite → locations.json → local static build → data-only Git commit → Git push → GitHub Actions → GitHub Pages**. Deployment usually takes a few minutes. The app reports “queued”, not “published”, because GitHub must finish the deployment. Review the Actions tab for the final deployment result.
-
-Auto-push commits only `locations.json` and leaves unrelated staged files out of that commit. A push also includes any earlier commits already on your branch. Use a dedicated, current checkout. It never force-pushes, resets, rebases, or silently resolves conflicts. A failed build or push leaves your saved pin in the DB and shows a warning; fix Git access/conflicts, then use **Retry website sync** on `/add` without resubmitting the pin. Retrying also pushes a previous data commit after a failed push.
-
-With `PAGES_AUTO_PUSH` unset, local saving/building still works. Commit and push `locations.json` manually to publish. `.env.example` documents settings; it is not auto-loaded. No GitHub token belongs in templates or browser code.
-
-GitHub Pages serves static files and cannot run Flask or write SQLite. Its Add page links to your local editor. Map filters, route toggles, Nearby search, and the certificate gallery work directly on Pages. Original endpoints remain `/`, `/city_search`, `/add`, `/hall_of_fame` in Flask; Pages uses matching directory paths with trailing slashes.
-
-## What changed
-
-- Shared responsive layout, navigation, clear form labels, mobile layouts, keyboard focus, friendly errors and empty states.
-- Map filters work together and preserve the URL query. Matching places are paged in groups of 30; the map includes every match. Personal hikes have independent toggles and start/finish markers.
-- `/city_search` previously received dictionaries but accessed `loc[1]`, `loc[4]`, `loc[5]`. This produced blank titles/categories and the misleading “Regular” label. It now uses named fields, checks ranges, distinguishes the initial and empty states, and sorts by exact distance before rounding.
-- Nearby uses a bundled GeoNames Bulgarian settlement index: Bulgarian and Latin aliases, support for “град ” and “гр.” prefixes, and explicit choices for duplicate names. The same local data and distance formula serve Flask and static Pages. There are no runtime geocoding API calls, API keys or Nominatim rate limits. It searches your saved pins, not all tourist sites in Bulgaria.
-- Add validates finite coordinates, ranges, category and name, preserves invalid form input, and uses CSRF protection. The map can fill coordinates by clicking.
-- Certificate viewer uses a keyboard-accessible native dialog with Escape-to-close.
-
-## Personal E hikes
-
-`static/data/hikes.geojson` contains only your three uploaded tracks:
-
-- E3 Kom Emine merged.gpx — 168,891 source points; 17 recorded dates.
-- E4 Pet Planini merged.gpx — 83,360 source points; 13 recorded dates.
-- E8 Rila rodopi merged.gpx — 84,597 source points; 11 recorded dates.
-
-Display geometry is simplified to approximately 12 metres. Segments are separated at original segment boundaries, non-increasing timestamps and recording gaps above 30 minutes. The map preserves recorded travel, including faster sections; it does not apply the earlier analysis's walking-speed filter. E8 timestamps contain a six-day date gap and continuous midnight crossings, so dates are not presented as verified original stages.
-
-To replace/rebuild the route layer, place exactly one E3, E4 and E8 `.gpx` or `.gpx.gz` file in a folder:
-
-```bash
-python scripts/import_gpx.py /path/to/your/gpx-files
-python build_static.py
-```
-
-Commit and push `static/data/hikes.geojson` for that route change. Automatic pin publishing intentionally commits only the pin JSON; template, route and certificate edits require a normal commit/push. The full original GPX files remain your inputs and are not republished in this bundle.
-
-## Preview the static build
+## Preview the public site
 
 ```bash
 python build_static.py
 python -m http.server 8000 --directory _site
 ```
 
-Open http://127.0.0.1:8000. Serve via HTTP; do not double-click the HTML, because browsers restrict local JSON fetches under `file://`. The ZIP also includes a prebuilt `_site/` for immediate HTTP preview. JavaScript and settlement data are bundled locally. Map background tiles need an internet connection.
+Open http://127.0.0.1:8000. Opening the HTML files directly does not work, because browsers block local data files.
 
-## Checks
+## Tests
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests
 ```
 
-Optional offline frontend checks (Node.js 18+):
+Frontend tests need Node.js 18 or newer, with the Python environment active:
 
 ```bash
 python build_static.py
@@ -115,12 +85,26 @@ npm install
 npm test
 ```
 
-Tests cover the city-search regression, invalid input, Bulgarian aliases, duplicate place names, no-result cases, persistent pin insertion, CSRF rejection, static export, route identity, and publishing behavior. Browser visual verification could not be completed in this environment: local Chromium could not start, and access to the local preview in the cloud browser was denied. Offline DOM tests exercise the frontend logic; rendered desktop/mobile appearance and real map tile loading remain unverified here.
+They use temporary databases and JSON files, never your real pins, and Nominatim is always mocked. If `python3` is not the Python with Flask, set `PYTHON` to its path.
 
-## Data and dependencies
+## Change other content
 
-- Saved pins, personal tracks, certificates: your supplied files.
-- Settlement snapshot: https://download.geonames.org/export/dump/BG.zip, retrieved 4 October 2026. Filtered to populated settlements; name aliases normalized for lookup. Region labels use GeoNames `admin1CodesASCII.txt`. GeoNames is licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/. Attribution is displayed in the footer. This may include villages/localities as well as cities; duplicate names are disambiguated.
-- Refresh settlements with `python scripts/import_cities.py`, then commit the changed `static/data/cities.json`.
-- Leaflet 1.9.4 is bundled under its BSD license (`static/vendor/LEAFLET-LICENSE.txt`). Basemap tiles © OpenStreetMap contributors.
-- GitHub Pages workflow follows https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages.
+| What | How |
+| --- | --- |
+| Hikes | `python scripts/import_gpx.py /path/to/gpx-folder` with exactly one E3, E4 and E8 file (`.gpx` or `.gpx.gz`) |
+| Certificates | Put the image in `static/diplomas/`, add its title to `DIPLOMAS` in `places.py`, then `pip install pillow` and `python scripts/make_previews.py` |
+| Settlements for Nearby | `python scripts/import_cities.py` |
+| Relief map and elevation profiles | `pip install numpy pillow`, then `python scripts/build_relief.py` |
+
+Then rebuild and publish as above. Colours, type and other design rules are in [DESIGN.md](DESIGN.md).
+
+Useful addresses: `/?search=…&category=Cave&sto_nto=yes`, `/?trails=only`, `/?place=ID`, `/?hike=E4`, `/city_search?city=Плевен&km=30`.
+
+## Data and credits
+
+- Pins, GPS tracks and certificates are personal data of the owner. Tracks are simplified to about 12 m for display and split where the recording has gaps; dates are recording dates, not official stages.
+- Place search and detailed map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- Settlements: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), retrieved 4 October 2026.
+- Relief and coastlines: see [static/map/ATTRIBUTION.txt](static/map/ATTRIBUTION.txt).
+- Fonts: Commissioner and Ysabeau, SIL Open Font License (`static/fonts/`).
+- Leaflet 1.9.4 and Leaflet.markercluster 1.5.3 (`static/vendor/`). Icons: Maki and Temaki, CC0.

@@ -1,0 +1,43 @@
+# Design: a relief wall map
+
+Trail Atlas looks like the painted relief map on a Bulgarian classroom or mountain hut wall. The map fills the window, and the panel beside it is the Black Sea.
+
+## Rules the owner set
+
+- **Two kinds of pin only,** as on the first version of the site. Purple with a white star is one of the 100 НТО. Blue with a white dot is any other place. Both have a white ring and look the same in light and dark. No black pins.
+- **No numbers on the map.** Pins that would overlap merge into one ordinary pin of the same kind. Numbers appear only on search matches in the editor.
+- **All E trails are the same solid red line.** The badge at the end of each, the hikes card and the name on hover tell them apart.
+
+## Colour
+
+Tokens are at the top of `static/style.css`, in light and dark versions. Dark mode follows the system.
+
+| Token | Use |
+| --- | --- |
+| `--sea`, `--land`, `--plate` | page and panel; land outside Bulgaria; header, fields and cards |
+| `--ink`, `--soft` | text; secondary text |
+| `--act`, `--on-act` | buttons, links, selection, focus ring |
+| `--pin`, `--nto`, `--pin-edge` | the two pins and their thin outline |
+| `--gold`, `--gold-ink` | the ring around the selected pin and around similar pins |
+| `--trail`, `--new` | hikes; the pin being added |
+
+Text has at least 4.5:1 contrast and controls at least 3:1. Colour never carries meaning alone.
+
+## Type
+
+- **Commissioner** for everything in the interface. It has true Bulgarian letterforms, so mark Bulgarian text with `lang="bg"`.
+- **Ysabeau Italic**, widely spaced, only for mountain ranges and the sea on the map.
+
+## Layout
+
+- From 1231 px: map, 404 px panel, hikes card at the bottom left.
+- 821–1230 px: the hikes fold behind a button.
+- Up to 820 px: the panel becomes a sheet with three heights (drag or tap the handle).
+- Touch targets are 44 px where space allows. The page works from 360 px.
+
+## Behaviour
+
+- List and map mirror each other: choosing a row moves the map, choosing a pin scrolls to its row. Moving the map by hand narrows the list, and "Show all" undoes it.
+- The list is one keyboard stop with arrow keys inside. Pins are hidden from screen readers because the list has them all.
+- Below zoom 9 the bundled relief is shown and works offline. From zoom 9, OpenStreetMap tiles take over.
+- Motion lasts 0.2–0.7 s, only to show where something went, and is off with reduced motion.
