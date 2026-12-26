@@ -41,5 +41,6 @@ Text has at least 4.5:1 contrast and controls at least 3:1. Colour never carries
 
 - List and map mirror each other: choosing a row moves the map, choosing a pin scrolls to its row. Moving the map by hand narrows the list, and "Show all" undoes it.
 - The list is one keyboard stop with arrow keys inside. Pins are hidden from screen readers because the list has them all.
+- A pin's name on hover is for a mouse only. A tap opens the popup and nothing else.
 - Below zoom 9 the bundled relief is shown and works offline. From zoom 9, OpenStreetMap tiles take over.
 - Motion lasts 0.2–0.7 s, only to show where something went, and is off with reduced motion.

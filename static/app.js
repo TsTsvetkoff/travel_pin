@@ -292,7 +292,7 @@
       if (!markers.has(loc)) {
         // Pins are for pointers; the list offers every place to the keyboard.
         const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc)), keyboard: false, riseOnHover: true, zIndexOffset: loc.sto_nto ? 500 : 0 });
-        marker.bindTooltip(loc.name_bg.trim(), { direction: 'top' }).on('click', () => {
+        marker.bindTooltip(loc.name_bg.trim(), { direction: 'top', className: 'pin-name' }).on('click', () => {
           // A dot is too small to pick with a finger, so the first tap moves closer.
           if (dots) view.fit([[loc.latitude, loc.longitude]], { max: map.getZoom() + 2, follow: true });
           else onSelect(loc);
@@ -323,6 +323,7 @@
         forget();
         const place = shown.find(other => other.id === loc.id) || loc;
         markers.get(place)?.getElement()?.classList.add('is-away');
+        markers.get(place)?.closeTooltip(); // The popup already says the name.
         const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc, 'is-selected')), keyboard: false, zIndexOffset: 9000 }).addTo(map);
         chosen = { place, marker };
         arrangeSoon();
