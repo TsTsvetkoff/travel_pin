@@ -37,7 +37,11 @@ async function page(route){
  const stops=()=>[...d.querySelectorAll('#locations-list [tabindex="0"]')];assert.equal(stops().length,1);
  stops()[0].focus();d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
  assert.equal(d.activeElement,d.querySelectorAll('#locations-list .place-card')[1]);d.activeElement.click();assert.equal(d.querySelectorAll('[aria-selected=true]').length,1);
- d.querySelector('#category').value='Museum';d.querySelector('#category').dispatchEvent(new w.Event('change'));
+ // A rebuilt list shows the selected place, or starts at the top. It never stays scrolled past its end.
+ const box=d.querySelector('.panel-scroll'),seen=[];w.Element.prototype.scrollIntoView=function(){seen.push(this.dataset.id);};
+ const chosenId=d.querySelector('[aria-selected=true]').dataset.id;d.querySelector('input[name=order][value=type]').click();assert.equal(seen.at(-1),chosenId);
+ box.scrollTop=900;
+ d.querySelector('#category').value='Museum';d.querySelector('#category').dispatchEvent(new w.Event('change'));assert.equal(box.scrollTop,0);
  d.querySelector('#search').value='Плевен';d.querySelector('#search').dispatchEvent(new w.Event('input'));
  const filtered=data.filter(l=>l.category==='Museum'&&l.name_bg.toLowerCase().includes('плевен'));
  assert.equal(d.querySelectorAll('#locations-list .place-card').length,filtered.length);

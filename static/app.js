@@ -371,8 +371,11 @@
           holder.append(...places.map(row));
         });
         const all = rows();
-        const current = all.find(r => r.getAttribute('aria-selected') === 'true') || all[0];
-        if (current) current.tabIndex = 0;
+        const marked = all.find(r => r.getAttribute('aria-selected') === 'true');
+        if (all.length) (marked || all[0]).tabIndex = 0;
+        // A shorter list would otherwise stay scrolled past its last place.
+        if (marked) marked.scrollIntoView?.({ block: 'center' });
+        else if (holder.closest('.panel-scroll')) holder.closest('.panel-scroll').scrollTop = 0;
       },
       mark(loc, scroll) {
         selected = loc ? loc.id : null;

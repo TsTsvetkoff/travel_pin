@@ -34,12 +34,12 @@ Text has at least 4.5:1 contrast and controls at least 3:1. Colour never carries
 
 - From 1231 px: map, 404 px panel, hikes card at the bottom left.
 - 821–1230 px: the hikes fold behind a button.
-- Up to 820 px: the panel becomes a sheet with three heights (drag or tap the handle).
+- Up to 820 px: the panel becomes a sheet with three heights (drag or tap the handle). The middle one always fits at least one place.
 - Touch targets are 44 px where space allows. The page works from 360 px.
 
 ## Behaviour
 
-- List and map mirror each other: choosing a row moves the map, choosing a pin scrolls to its row. Moving the map by hand narrows the list, and "Show all" undoes it.
+- List and map mirror each other: choosing a row moves the map, choosing a pin scrolls to its row. Moving the map by hand narrows the list, and "Show all" undoes it. A rebuilt list shows the selected place, or starts at the top.
 - The list is one keyboard stop with arrow keys inside. Pins are hidden from screen readers because the list has them all.
 - A pin's name on hover is for a mouse only. A tap opens the popup and nothing else.
 - Below zoom 9 the bundled relief is shown and works offline. From zoom 9, OpenStreetMap tiles take over.
