@@ -5,7 +5,8 @@ Trail Atlas looks like the painted relief map on a Bulgarian classroom or mounta
 ## Rules the owner set
 
 - **Two kinds of pin only,** the round ones from the first version of the site. Purple is one of the 100 НТО, blue is any other place. The icon inside is the type of place, the same in the list and on the map. On the map a 100 НТО pin also has a small gold star, so the kinds never depend on colour alone. Both have a white ring. No black pins.
-- **No numbers on the map.** Pins that would overlap merge into one ordinary pin of the same kind, with the icon of its most common type. Numbers appear only on search matches in the editor.
+- **Every place has its own pin, and none disappears behind another.** Pins are never merged. Close pins move apart and shrink a little; where it is crowded their edges may overlap, but the icons stay readable. On a phone the whole country shows dots, with a star for the 100 НТО; they become icon pins after zooming in. In close views a thin line joins a pin that moved to its exact spot. The selected pin always sits on its exact spot. See `arrange()` in `static/app.js`.
+- **No numbers on the map.** Numbers appear only on search matches in the editor.
 - **All E trails are the same solid red line.** The badge at the end of each, the hikes card and the name on hover tell them apart.
 - **Light theme only,** also on devices set to dark mode.
 

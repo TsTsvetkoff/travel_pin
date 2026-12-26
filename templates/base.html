@@ -10,12 +10,10 @@
 <link rel="preload" href="{{ asset_base }}fonts/commissioner-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 {% if page in ('index', 'city', 'add') %}
 <link rel="stylesheet" href="{{ asset_base }}vendor/leaflet.css">
-<link rel="stylesheet" href="{{ asset_base }}vendor/MarkerCluster.css">
 {% endif %}
 <link rel="stylesheet" href="{{ asset_base }}style.css">
 {% if page in ('index', 'city', 'add') %}
 <script defer src="{{ asset_base }}vendor/leaflet.js"></script>
-<script defer src="{{ asset_base }}vendor/leaflet.markercluster.js"></script>
 {% endif %}
 <script defer src="{{ asset_base }}app.js"></script>
 {% block scripts %}{% endblock %}

@@ -16,9 +16,20 @@ async function page(route){
  assert.equal(d.querySelectorAll('#trail-options input').length,3);
  // The list shows every place; it is no longer cut into pages of 30.
  assert.equal(d.querySelectorAll('#locations-list .place-card').length,data.length);
- // Two kinds of pin only, and merged pins never show a number.
+ // Two kinds of pin only.
  assert.deepEqual([...new Set([...d.querySelectorAll('#locations-list .pin')].map(x=>x.classList[1]))].sort(),['pin-nto','pin-other']);
- assert(!script.includes('getChildCount'));
+ // Every place has its own pin, and none disappears behind another: from the whole country to street level, for all places and for a filter.
+ const {arrange}=w.TrailAtlas;
+ const project=(l,zoom)=>{const s=256*2**zoom;return [(l.longitude/360+.5)*s,(.5-Math.log(Math.tan(Math.PI/4+l.latitude*Math.PI/360))/(2*Math.PI))*s];};
+ for(const [zoom,smallest] of [[6.2,10],[7.5,20],[8.5,26],[10,30],[13,30],[17,30]])for(const places of [data,data.filter(l=>l.sto_nto)]){
+  const spots=places.map(l=>project(l,zoom)),{size,moves}=arrange(spots);
+  assert.equal(moves.length,places.length);assert(size>=smallest,`Pins of ${size}px at zoom ${zoom}`);
+  const at=spots.map(([x,y],i)=>[x+moves[i][0],y+moves[i][1]]);
+  at.forEach((p,i)=>{for(let j=0;j<i;j++)assert(Math.hypot(p[0]-at[j][0],p[1]-at[j][1])>size*.6,`${places[i].name_bg} hides ${places[j].name_bg} at zoom ${zoom}`);});
+ }
+ assert.equal(arrange([]).size,30);
+ // The search for the right size always ends, at every zoom step and for any number of pins.
+ for(let zoom=5;zoom<=12;zoom+=.25)for(const count of [1,2,60,data.length])assert.equal(arrange(data.slice(0,count).map(l=>project(l,zoom))).moves.length,count);
  // Every type of place has its own icon, which the list and the map share.
  const icons=fs.readFileSync(path.join(root,'static/icons.svg'),'utf8');
  for(const use of d.querySelectorAll('#locations-list .pin use')){const id=use.getAttribute('href').split('#')[1];assert(icons.includes(`id="${id}"`),'No icon for '+id);}

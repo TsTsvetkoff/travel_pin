@@ -36,11 +36,80 @@
   const pinHtml = (loc, icon, extra = '') =>
     `<span class="pin ${loc.sto_nto ? 'pin-nto' : 'pin-other'} ${extra}" aria-hidden="true"><svg><use href="${assets}icons.svg#${icon}"/></svg></span>`;
   const mapPin = (loc, extra = '') => pinHtml(loc, slug(loc.category), extra);
-  /** A merged pin looks like an ordinary one, with the icon of the most common type in it. */
-  function mergedPin(places) {
-    const count = {};
-    places.forEach(loc => { count[loc.category] = (count[loc.category] || 0) + 1; });
-    return mapPin(places.reduce((best, loc) => (count[loc.category] > count[best.category] ? loc : best)));
+
+  // Every place keeps its own pin. Close pins move apart; where it is crowded their edges may overlap, but not their icons.
+  // [pin size, distance between centres], from roomy to crowded.
+  const PIN_STEPS = [[30, 31], [30, 27], [30, 24], [28, 22.4], [26, 20.8], [24, 19.2], [22, 17.6], [20, 16], [18, 14], [16, 11.5]];
+  const DOT = [10, 8.8]; // When even those are too big, pins become dots.
+  const FARTHEST = 30; // Nine pins out of ten stay at least this close, in pixels, to where they belong.
+
+  /** How far to move each of `spots` ([x, y] in pixels) so they sit `gap` apart and outside `blocks` ([x, y, radius]). */
+  function spread(spots, gap, blocks = [], rounds = 110) {
+    const count = spots.length;
+    const left = Math.min(...spots.map(s => s[0])) - 500;
+    const top = Math.min(...spots.map(s => s[1])) - 500;
+    const homeX = Float64Array.from(spots, s => s[0] - left);
+    const homeY = Float64Array.from(spots, s => s[1] - top);
+    const x = homeX.map((v, i) => v + Math.cos(i * 2.4) / 50); // Never exactly the same spot.
+    const y = homeY.map((v, i) => v + Math.sin(i * 2.4) / 50);
+    const walls = blocks.map(([bx, by, radius]) => [bx - left, by - top, radius + gap / 2]);
+    const next = new Int32Array(count);
+    const row = 1e6;
+    const near = [0, 1, row - 1, row, row + 1]; // This cell, then each neighbour once per pair.
+    for (let round = 0; round < rounds; round += 1) {
+      const pull = 0.07 * Math.max(0, 1 - round / (rounds * 0.75));
+      const cells = new Map(); // cell → its last pin; `next` links to the others in that cell
+      for (let i = 0; i < count; i += 1) {
+        x[i] += (homeX[i] - x[i]) * pull;
+        y[i] += (homeY[i] - y[i]) * pull;
+        const key = Math.floor(y[i] / gap) * row + Math.floor(x[i] / gap);
+        next[i] = cells.get(key) ?? -1;
+        cells.set(key, i);
+      }
+      cells.forEach((first, key) => near.forEach(step => {
+        const other = step ? cells.get(key + step) : first;
+        if (other === undefined) return;
+        for (let i = first; i >= 0; i = next[i]) {
+          for (let j = step ? other : next[i]; j >= 0; j = next[j]) {
+            const dx = x[j] - x[i];
+            const dy = y[j] - y[i];
+            const square = dx * dx + dy * dy;
+            if (square >= gap * gap) continue;
+            const now = Math.sqrt(square) || 0.01;
+            const half = (gap - now) / now / 2;
+            x[i] -= dx * half; y[i] -= dy * half;
+            x[j] += dx * half; y[j] += dy * half;
+          }
+        }
+      }));
+      walls.forEach(([wx, wy, radius]) => {
+        for (let i = 0; i < count; i += 1) {
+          const dx = x[i] - wx;
+          const dy = y[i] - wy;
+          const square = dx * dx + dy * dy;
+          if (square >= radius * radius) continue;
+          const now = Math.sqrt(square) || 0.01;
+          x[i] = wx + dx / now * radius; y[i] = wy + dy / now * radius;
+        }
+      });
+    }
+    return spots.map((_, i) => [x[i] - homeX[i], y[i] - homeY[i]]);
+  }
+  /** The largest pins that fit without moving most of them far: { size, moves }. */
+  function arrange(spots, blocks = []) {
+    const fits = ([, gap]) => { // A shorter run is enough to compare sizes.
+      const far = spread(spots, gap, blocks, 45).map(m => Math.hypot(...m)).sort((a, b) => a - b);
+      return !far.length || far[Math.floor(far.length * 0.9)] <= FARTHEST;
+    };
+    let low = 0;
+    let high = PIN_STEPS.length;
+    if (fits(PIN_STEPS[0])) high = 0; // Few pins, or a close view.
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (fits(PIN_STEPS[middle])) high = middle; else low = middle + 1;
+    }
+    const [size, gap] = PIN_STEPS[low] || DOT;
+    return { size, dots: !PIN_STEPS[low], moves: spread(spots, gap, blocks) };
   }
 
   // -------------------------------------------------------------------- map
@@ -59,6 +128,12 @@
     if (angle) label.style.transform = `translate(-50%,-50%) rotate(${angle}deg)`;
     L.marker([lat, lon], { pane: cls === 'label-city' ? 'cities' : 'labels', interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }) }).addTo(map);
   }
+  /** The space a city name takes, so that pins stay off it. */
+  function cityRoom([text, lat, lon, minor]) {
+    const half = text.length * 3.6 - 6;
+    const steps = Math.ceil(half / 6);
+    return { at: [lat, lon], circles: Array.from({ length: steps * 2 + 1 }, (_, i) => [(i - steps) * half / steps, 17, 7]), when: (overview, level) => overview && !(minor && level < 7.2) };
+  }
 
   /** The relief overview with OpenStreetMap detail. `world` lets the editor leave Bulgaria. */
   function makeMap({ world = false, home } = {}) {
@@ -73,7 +148,7 @@
       maxBounds: world ? null : ARTWORK, maxBoundsViscosity: 0.7, worldCopyJump: world,
       zoomAnimation: !calm.matches, fadeAnimation: !calm.matches, markerZoomAnimation: !calm.matches,
     });
-    [['land', 150], ['relief', 160], ['labels', 350], ['cities', 620], ['draft', 640]].forEach(([name, z]) => { map.createPane(name).style.zIndex = z; });
+    [['land', 150], ['relief', 160], ['labels', 350], ['ties', 590], ['cities', 620], ['draft', 640]].forEach(([name, z]) => { map.createPane(name).style.zIndex = z; });
     // Every pin is also a row in the list, which is the version for keyboards and screen readers.
     map.getPane('markerPane').setAttribute('aria-hidden', 'true');
 
@@ -109,8 +184,6 @@
       const overview = level < DETAIL_ZOOM && !(world && (outside || level < artworkZoom));
       holder.classList.toggle('is-overview', overview);
       holder.classList.toggle('is-small', level < 7.2);
-      holder.classList.toggle('is-mid', level >= DETAIL_ZOOM && level < 12);
-      holder.classList.toggle('is-near', level >= 12);
       if (overview) map.removeLayer(tiles); else map.addLayer(tiles);
       map.options.zoomSnap = level >= DETAIL_ZOOM ? 1 : 0.25; // Whole steps keep tile text sharp.
     }
@@ -132,6 +205,7 @@
     map.on('resize', () => { quietUntil = performance.now() + 500; });
     const view = {
       map,
+      reserved: CITIES.map(cityRoom), // Places on the map that pins keep clear of.
       /** Move so that `bounds` sits in the visible part. `follow`: treat it as the owner's own move. */
       fit(bounds, { max = 14, inset = 0, follow = false, instant = false } = {}) {
         const target = L.latLngBounds(bounds);
@@ -160,56 +234,103 @@
     return view;
   }
 
-  /** Saved places on the map. Pins that would overlap merge into one pin of the same kind, without a number. */
+  /** Saved places on the map, one pin each. */
   function makePins(view, onSelect) {
     if (!view) return { show() {}, select() {}, clear() {} };
     const { map } = view;
-    const icon = html => L.divIcon({ className: 'pin-spot', html, iconSize: [0, 0], popupAnchor: [0, -14], tooltipAnchor: [0, -14] });
-    const groups = [0, 1].map(() => {
-      const group = L.markerClusterGroup({
-        maxClusterRadius: level => (level < 7 ? 15 : level < DETAIL_ZOOM ? 20 : 23),
-        iconCreateFunction: cluster => icon(mergedPin(cluster.getAllChildMarkers().map(m => m.options.place))), showCoverageOnHover: false, zoomToBoundsOnClick: false, spiderfyOnMaxZoom: false,
-        animate: !calm.matches, clusterPane: 'markerPane', spiderLegPolylineOptions: { color: 'currentColor', weight: 1.5 },
-      });
-      group.on('clusterclick', ({ layer }) => {
-        const area = layer.getBounds();
-        if (map.getZoom() >= 17 || area.getNorthEast().equals(area.getSouthWest(), 1e-5)) layer.spiderfy();
-        else view.fit(area, { max: 17, follow: true });
-      });
-      group.on('clustermouseover', ({ layer }) => {
-        const names = layer.getAllChildMarkers().map(m => m.options.title.trim());
-        layer.unbindTooltip().bindTooltip(names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : ''), { direction: 'top', offset: [0, -4] }).openTooltip();
-      });
-      return group.addTo(map);
-    });
+    const icon = html => L.divIcon({ className: 'pin-spot', html, iconSize: [0, 0] });
+    const markers = new Map(); // place → its marker, made when first shown
+    const ties = L.layerGroup().addTo(map); // From a pin that moved aside to its exact place.
+    let shown = [];
     let chosen = null;
-    L.MarkerCluster.addInitHook(function noTabStop() { this.options.keyboard = false; });
+    let dots = false;
+    let waiting = false;
 
+    function layout() {
+      if (!map._loaded || !shown.every(loc => markers.get(loc).getElement())) return; // Not drawn yet.
+      const level = map.getZoom();
+      const overview = map.getContainer().classList.contains('is-overview');
+      const pixel = (lat, lon) => { const p = map.project([lat, lon], level); return [p.x, p.y]; };
+      const places = shown.filter(loc => loc !== chosen?.place);
+      const spots = places.map(loc => pixel(loc.latitude, loc.longitude));
+      const blocks = view.reserved.filter(r => !r.when || r.when(overview, level)).flatMap(({ at, circles }) => {
+        const [x, y] = pixel(...at);
+        return circles.map(([dx, dy, radius]) => [x + dx, y + dy, radius]);
+      });
+      if (chosen) blocks.push([...pixel(chosen.place.latitude, chosen.place.longitude), 31]);
+      const { size, moves, ...rest } = arrange(spots, blocks);
+      dots = rest.dots;
+      map.getContainer().style.setProperty('--pin-size', `${size}px`);
+      map.getContainer().classList.toggle('is-dots', dots);
+      ties.clearLayers();
+      const lines = [];
+      places.forEach((loc, i) => {
+        const marker = markers.get(loc);
+        const [dx, dy] = moves[i].map(Math.round);
+        const style = marker.getElement().style;
+        style.setProperty('--dx', `${dx}px`);
+        style.setProperty('--dy', `${dy}px`);
+        marker.getTooltip().options.offset = L.point(dx, dy - size / 2 - 2);
+        if (!overview && Math.hypot(dx, dy) > size * 0.8) lines.push([[loc.latitude, loc.longitude], map.unproject([spots[i][0] + dx, spots[i][1] + dy], level)]);
+      });
+      if (lines.length) {
+        const options = { pane: 'ties', interactive: false, smoothFactor: 0, noClip: true };
+        L.polyline(lines, { ...options, className: 'tie' }).addTo(ties);
+        L.polyline(lines.map(([spot]) => [spot, spot]), { ...options, className: 'tie-end' }).addTo(ties);
+      }
+    }
+    map.on('zoomstart', () => ties.clearLayers());
+    /** Arrange once after a run of changes, still before the next picture is drawn. */
+    function arrangeSoon() {
+      if (waiting) return;
+      waiting = true;
+      queueMicrotask(() => { waiting = false; layout(); });
+    }
+    map.on('zoomend reserve', arrangeSoon);
+
+    function markerFor(loc) {
+      if (!markers.has(loc)) {
+        // Pins are for pointers; the list offers every place to the keyboard.
+        const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc)), keyboard: false, riseOnHover: true, zIndexOffset: loc.sto_nto ? 500 : 0 });
+        marker.bindTooltip(loc.name_bg.trim(), { direction: 'top' }).on('click', () => {
+          // A dot is too small to pick with a finger, so the first tap moves closer.
+          if (dots) view.fit([[loc.latitude, loc.longitude]], { max: map.getZoom() + 2, follow: true });
+          else onSelect(loc);
+        });
+        markers.set(loc, marker);
+      }
+      return markers.get(loc);
+    }
     function popup(loc) {
       return el('div', {}, el('strong', { text: loc.name_bg.trim(), lang: 'bg' }), el('p', { text: loc.category + (loc.sto_nto ? ' · 100 НТО' : '') }));
     }
-    const pins = {
+    function forget() {
+      if (!chosen) return;
+      map.removeLayer(chosen.marker);
+      markers.get(chosen.place)?.getElement()?.classList.remove('is-away');
+      chosen = null;
+    }
+    return {
       show(list) {
-        const kinds = [[], []];
-        list.forEach(loc => {
-          // Pins are for pointers; the list offers every place to the keyboard.
-          const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc)), place: loc, title: loc.name_bg, keyboard: false, zIndexOffset: loc.sto_nto ? 500 : 0 });
-          marker.on('add', () => marker.getElement()?.removeAttribute('title'));
-          marker.bindTooltip(loc.name_bg.trim(), { direction: 'top', offset: [0, -4] }).on('click', () => onSelect(loc));
-          kinds[loc.sto_nto ? 1 : 0].push(marker);
-        });
-        groups.forEach((group, kind) => { group.clearLayers(); group.addLayers(kinds[kind]); });
+        const wanted = new Set(list);
+        shown.filter(loc => !wanted.has(loc)).forEach(loc => map.removeLayer(markers.get(loc)));
+        shown = list.slice();
+        shown.forEach(loc => markerFor(loc).addTo(map));
+        map.whenReady(arrangeSoon);
       },
-      select(loc, open = true) {
-        pins.clear();
-        chosen = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc, 'is-selected')), keyboard: false, zIndexOffset: 9000 }).addTo(map);
+      /** The chosen place gets a large pin on its exact spot; its neighbours make room. */
+      select(loc) {
+        forget();
+        const place = shown.find(other => other.id === loc.id) || loc;
+        markers.get(place)?.getElement()?.classList.add('is-away');
+        const marker = L.marker([loc.latitude, loc.longitude], { icon: icon(mapPin(loc, 'is-selected')), keyboard: false, zIndexOffset: 9000 }).addTo(map);
+        chosen = { place, marker };
+        arrangeSoon();
         const pad = view.padding();
-        chosen.bindPopup(popup(loc), { offset: [0, -14], autoPanPaddingTopLeft: pad.paddingTopLeft, autoPanPaddingBottomRight: pad.paddingBottomRight, autoPan: false });
-        if (open) chosen.openPopup();
+        marker.bindPopup(popup(loc), { offset: [0, -28], autoPanPaddingTopLeft: pad.paddingTopLeft, autoPanPaddingBottomRight: pad.paddingBottomRight, autoPan: false }).openPopup();
       },
-      clear() { if (chosen) { map.removeLayer(chosen); chosen = null; } },
+      clear() { forget(); arrangeSoon(); },
     };
-    return pins;
   }
 
   // ------------------------------------------------------------------- list
@@ -347,6 +468,7 @@
           const [lon, lat] = segments[segments.length - 1].at(-1);
           const place = { E3: [-8, 10], E4: [16, -9], E8: [-10, 10] }[code] || [0, 0];
           L.marker([lat, lon], { keyboard: false, interactive: false, zIndexOffset: 2000, icon: L.divIcon({ className: '', html: `<div class="hike-flag">${code}</div>`, iconSize: [0, 0], iconAnchor: place }) }).addTo(layer);
+          view.reserved.push({ at: [lat, lon], circles: [[10 - place[0], 11 - place[1], 11], [22 - place[0], 11 - place[1], 11]] });
           line.bindTooltip(name, { sticky: true });
           line.bindPopup(el('div', {}, el('strong', { text: name }), el('p', { text: `${period(dates)}, ${days} recorded days` }), el('p', { text: description }),
             el('p', { text: `${points.toLocaleString('en')} GPS points, drawn to about 12 m.` })), { maxWidth: 280 });
@@ -357,6 +479,7 @@
         }
         return card;
       }));
+      view?.map.fire('reserve');
       function show(code) {
         const hike = layers[code];
         if (!hike) return;
@@ -521,6 +644,7 @@
       $('nearby-empty').textContent = 'No saved places within this radius. Try a larger one.';
       list.mark(null);
       list.show([[null, results]]);
+      if (view) view.reserved = [...view.reserved.filter(r => !r.centre), { at: [center.lat, center.lon], circles: [[0, 0, 12]], centre: true }];
       pins.clear();
       pins.show(results);
       if (!view) return;
@@ -622,6 +746,6 @@
 
   sheet.set('half');
   setUpSheet();
-  window.TrailAtlas = { $, el, assets, locations, makeMap, makePins, sheet, phone, BULGARIA };
+  window.TrailAtlas = { $, el, assets, locations, makeMap, makePins, sheet, phone, BULGARIA, arrange };
   ({ index: explorePage, city: nearbyPage, hall: milestonesPage, add: addPage }[page])?.();
 })();

@@ -129,4 +129,4 @@ Useful addresses: `/?search=…&category=Cave&sto_nto=yes`, `/?trails=only`, `/?
 - Settlements: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), retrieved 4 October 2026.
 - Relief and coastlines: see [static/map/ATTRIBUTION.txt](static/map/ATTRIBUTION.txt).
 - Fonts: Commissioner and Ysabeau, SIL Open Font License (`static/fonts/`).
-- Leaflet 1.9.4 and Leaflet.markercluster 1.5.3 (`static/vendor/`). Icons: Maki and Temaki, CC0.
+- Leaflet 1.9.4 (`static/vendor/`). Icons: Maki and Temaki, CC0.
